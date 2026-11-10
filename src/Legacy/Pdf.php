@@ -1120,13 +1120,16 @@ class Pdf extends Fpdf
     }
 
     /**
-     * Converte os caracteres para ISO-88591.
+     * Converte os caracteres para Windows-1252, a codificação (WinAnsiEncoding) das fontes do FPDF.
+     *
+     * Coincide com a ISO-8859-1 nas letras acentuadas e acrescenta caracteres como o
+     * travessão e a meia-risca, que na ISO-8859-1 eram impressos como "?".
      *
      * @param string $text
      * @return string
      */
     private function convertToIso($text)
     {
-        return mb_convert_encoding($text, 'ISO-8859-1', ['UTF-8', 'windows-1252']);
+        return mb_convert_encoding($text, 'Windows-1252', ['UTF-8', 'windows-1252']);
     }
 }
