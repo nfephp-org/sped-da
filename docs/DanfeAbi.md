@@ -70,8 +70,8 @@ $danfe->creditsIntegratorFooter('...');     // sem efeito: o rodapé é o bloco 
 - Mais de uma folha:
   - cabeçalho e rodapé repetidos, com "FOLHA n/t";
   - listagens continuadas com "(CONTINUAÇÃO)" e "CONTINUA NA FOLHA n/t";
-  - blocos e linhas nunca divididos entre folhas;
-  - Informações complementares longas continuam no corpo da última folha.
+  - blocos e linhas nunca divididos entre folhas; só um bloco maior que a folha inteira (ex.: dezenas de corretores) é dividido por linha, com "(CONTINUAÇÃO)";
+  - Informações complementares e Reservado ao Fisco longos continuam no corpo da última folha.
 - Campos da NT que ainda não existem no XSD 1.00 (`tpPagAnt`, `gPagAntecipado`, `nRIP`, `CNO`, `gInfPagAntecip`):
   - nas células fixas do modelo, saem `—` quando ausentes;
   - nas linhas condicionais, só aparecem quando a tag existe.

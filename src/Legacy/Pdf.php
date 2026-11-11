@@ -1132,7 +1132,7 @@ class Pdf extends Fpdf
      * @param string $text
      * @return string
      */
-    private function convertToIso($text)
+    public function convertToIso($text)
     {
         $partes = preg_split('/([\x{80}-\x{9F}])/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($partes === false) {

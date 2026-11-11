@@ -64,6 +64,15 @@ class DanfeAbiTest extends TestCase
         $this->assertStringNotContainsString('(?) Tj', $operators);
     }
 
+    public function testMedeEImprimeControlesDeXmlCorrompidoComoOsDemaisDocumentos(): void
+    {
+        //"MOSSORÓ" codificado duas vezes: "Ã" seguido do controle U+0093
+        $xml = str_replace('<xMun>Curitiba</xMun><UF>PR</UF><CEP>82000000</CEP>', "<xMun>MOSSOR\u{00C3}\u{0093}</xMun><UF>PR</UF><CEP>82000000</CEP>", $this->xml());
+        $operators = $this->decompressedPdfOperators((new DanfeAbi($xml))->render());
+
+        $this->assertStringContainsString("(MOSSOR\xC3\x93 \x96 PR) Tj", $operators);
+    }
+
     public function testUsaPaisagemQuandoTpImpForDoisComParticipantesLadoALado(): void
     {
         $xml = str_replace('<tpImp>1</tpImp>', '<tpImp>2</tpImp>', $this->xml());
@@ -85,20 +94,64 @@ class DanfeAbiTest extends TestCase
         $this->assertSame([841.89, 595.28], $this->pageSize($danfe->render()));
     }
 
-    public function testRespeitaMargemMinimaDeCincoMilimetrosMesmoComMargemMenor(): void
+    /**
+     * @dataProvider orientacoes
+     */
+    public function testRespeitaMargemMinimaDeCincoMilimetrosMesmoComMargemMenor(string $orientacao): void
     {
         $danfe = new DanfeAbi($this->xml());
-        $danfe->printParameters('', 'A4', 2, 2);
-        $operators = $this->decompressedPdfOperators($danfe->render());
+        $danfe->printParameters($orientacao, 'A4', 2, 2);
 
-        preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
-        $this->assertNotEmpty($rects);
-        foreach ($rects as $rect) {
-            [$x, $y, $w, $h] = $this->pdfRectToMillimeters($rect);
-            $this->assertGreaterThanOrEqual(4.99, $x);
-            $this->assertLessThanOrEqual(205.01, $x + $w);
-            $this->assertGreaterThanOrEqual(4.99, $y);
-            $this->assertLessThanOrEqual(292.01, $y + $h);
+        $this->assertDentroDasMargens($danfe->render(), $orientacao);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public function orientacoes(): array
+    {
+        return ['retrato' => ['P'], 'paisagem' => ['L']];
+    }
+
+    /**
+     * @dataProvider orientacoes
+     */
+    public function testBlocoDeCamposMaiorQueAFolhaEDivididoSemInvadirORodape(string $orientacao): void
+    {
+        $corretores = '';
+        for ($i = 1; $i <= 99; $i++) {
+            $corretores .= '<gIntermedCorret nCorretagem="' . $i . '"><CPF>' . sprintf('%011d', 20000000000 + $i)
+                . '</CPF><xNome>CORRETOR NUMERO ' . $i . '</xNome><vCorretagem>100.00</vCorretagem></gIntermedCorret>';
+        }
+        $xml = preg_replace('/<gIntermedCorret .*<\/gIntermedCorret>/s', $corretores, $this->xml());
+        $danfe = new DanfeAbi($xml);
+        $danfe->printParameters($orientacao, 'A4', 5, 5);
+        $pdf = $danfe->render();
+        $pages = (new Parser())->parseContent($pdf)->getPages();
+        $text = $this->textFromPdf($pdf);
+
+        $this->assertGreaterThan(1, count($pages));
+        $this->assertStringContainsString('INFORMAÇÕES DA OPERAÇÃO (CONTINUAÇÃO)', $text);
+        $this->assertStringContainsString('CORRETOR NUMERO 99', $text);
+        $this->assertDentroDasMargens($pdf, $orientacao);
+        $this->assertCorpoAcimaDoRodape($pdf, $orientacao);
+    }
+
+    public function testReservadoAoFiscoLongoContinuaNaUltimaFolha(): void
+    {
+        $fisco = trim(str_repeat('Anotação do fisco sobre a operação de alienação do imóvel. ', 40)) . ' FIM DO FISCO.';
+        $xml = str_replace(
+            '<infAdFisco>Uso exclusivo do fisco.</infAdFisco>',
+            '<infAdFisco>' . $fisco . '</infAdFisco>',
+            $this->xml()
+        );
+        $pages = (new Parser())->parseContent((new DanfeAbi($xml))->render())->getPages();
+        $ultima = $this->normalize(end($pages)->getText());
+
+        $this->assertStringContainsString('RESERVADO AO FISCO (CONTINUAÇÃO)', $ultima);
+        $this->assertStringContainsString('FIM DO FISCO.', $ultima);
+        foreach ($pages as $page) {
+            $this->assertStringContainsString('CONTINUA NO CORPO DA ÚLTIMA FOLHA', $this->normalize($page->getText()));
         }
     }
 
@@ -116,8 +169,9 @@ class DanfeAbiTest extends TestCase
         $operators = $this->decompressedPdfOperators((new DanfeAbi($this->xml()))->render());
         $imagens = $this->imageSizes($operators);
 
+        //a imagem inclui a margem livre de 4 módulos; o símbolo tem 25 mm
         $this->assertCount(1, $imagens);
-        $this->assertGreaterThanOrEqual(25.0, $imagens[0][0]);
+        $this->assertEqualsWithDelta($this->ladoComMargemLivre($this->xml(), 25), $imagens[0][0], 0.05);
         $this->assertEqualsWithDelta($imagens[0][0], $imagens[0][1], 0.01);
 
         //cada barra do Code 128 é um retângulo preenchido de 10 mm de altura
@@ -181,7 +235,7 @@ class DanfeAbiTest extends TestCase
             $text
         );
         $this->assertStringContainsString('0 – Simplificado', $text);
-        $this->assertStringContainsString('3522600000000014 – 10/11/2026 13:51:20', $text);
+        $this->assertStringContainsString('9999900000000001 – 10/11/2026 13:51:20', $text);
         $this->assertStringContainsString('11.222.333/0001-81', $text);
         $this->assertStringContainsString('529.982.247-25', $text);
         $this->assertStringContainsString('0,0500%', $text);
@@ -212,7 +266,19 @@ class DanfeAbiTest extends TestCase
             $text
         );
         $this->assertStringNotContainsString('NÃO AUTORIZADA', $text);
-        $this->assertGreaterThanOrEqual(35.0, $imagens[0][0]);
+        $this->assertEqualsWithDelta($this->ladoComMargemLivre($xml, 35), $imagens[0][0], 0.05);
+    }
+
+    public function testQrCodeComMaisDe600CaracteresTemQuarentaMilimetros(): void
+    {
+        $xml = str_replace(
+            '&amp;tpAmb=1</qrCode>',
+            '&amp;tpAmb=1&amp;sign=' . str_repeat('A', 560) . '</qrCode>',
+            $this->xml()
+        );
+        $imagens = $this->imageSizes($this->decompressedPdfOperators((new DanfeAbi($xml))->render()));
+
+        $this->assertEqualsWithDelta($this->ladoComMargemLivre($xml, 40), $imagens[0][0], 0.05);
     }
 
     public function testDocumentoSemProtocoloImprimeMarcaDaguaDeNaoAutorizada(): void
@@ -337,6 +403,8 @@ class DanfeAbiTest extends TestCase
             if ($i + 1 < $total) {
                 $this->assertStringContainsString('CONTINUA NA FOLHA ' . ($i + 2) . '/' . $total, $text);
                 $this->assertStringNotContainsString('FIM DO TEXTO.', $text);
+                //o restante das informações complementares vai só para a última folha
+                $this->assertStringNotContainsString('INFORMAÇÕES COMPLEMENTARES (CONTINUAÇÃO)', $text);
             }
         }
         $todas = $this->normalize($document->getText());
@@ -346,6 +414,29 @@ class DanfeAbiTest extends TestCase
         $this->assertStringContainsString('INFORMAÇÕES COMPLEMENTARES (CONTINUAÇÃO)', $ultima);
         $this->assertStringContainsString('FIM DO TEXTO.', $ultima);
         $this->assertCount($total, $this->imageSizes($this->decompressedPdfOperators($pdf)));
+        $this->assertCorpoAcimaDoRodape($pdf, 'P');
+    }
+
+    public function testPaginaEmPaisagemRepetindoAListagemLadoALado(): void
+    {
+        $transmitentes = '';
+        for ($i = 1; $i <= 99; $i++) {
+            $transmitentes .= '<transmit nTransmit="' . $i . '"><CPF>' . sprintf('%011d', 10000000000 + $i)
+                . '</CPF><xNome>TRANSMITENTE NUMERO ' . $i . '</xNome><pTransIndiv>1.0000</pTransIndiv>'
+                . '<indContrib>0</indContrib></transmit>';
+        }
+        $xml = preg_replace('/<transmit .*<\/transmit>/s', $transmitentes, $this->xml());
+        $xml = str_replace('<tpImp>1</tpImp>', '<tpImp>2</tpImp>', $xml);
+
+        $pdf = (new DanfeAbi($xml))->render();
+        $pages = (new Parser())->parseContent($pdf)->getPages();
+        $text = $this->textFromPdf($pdf);
+
+        $this->assertGreaterThan(1, count($pages));
+        $this->assertStringContainsString('TRANSMITENTES E ADQUIRENTES (CONTINUAÇÃO)', $text);
+        $this->assertStringContainsString('TRANSMITENTE NUMERO 99', $text);
+        $this->assertDentroDasMargens($pdf, 'L');
+        $this->assertCorpoAcimaDoRodape($pdf, 'L');
     }
 
     private function xml(): string
@@ -373,6 +464,75 @@ class DanfeAbiTest extends TestCase
         return [(float) $match[1], (float) $match[2]];
     }
 
+    /**
+     * Retângulos e imagens ficam dentro da margem de 5 mm em todas as folhas
+     */
+    private function assertDentroDasMargens(string $pdf, string $orientacao): void
+    {
+        [$largura, $altura] = $orientacao === 'L' ? [297.0, 210.0] : [210.0, 297.0];
+        $operators = $this->decompressedPdfOperators($pdf);
+        preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
+        $this->assertNotEmpty($rects);
+        foreach ($rects as $rect) {
+            [$x, $y, $w, $h] = $this->pdfRectToMillimeters($rect, $altura);
+            $this->assertGreaterThanOrEqual(4.99, $x);
+            $this->assertLessThanOrEqual($largura - 4.99, $x + $w);
+            $this->assertGreaterThanOrEqual(4.99, $y);
+            $this->assertLessThanOrEqual($altura - 4.99, $y + $h);
+        }
+    }
+
+    /**
+     * Em cada folha, nenhum retângulo do corpo avança sobre o bloco Dados adicionais
+     */
+    private function assertCorpoAcimaDoRodape(string $pdf, string $orientacao): void
+    {
+        $altura = $orientacao === 'L' ? 210.0 : 297.0;
+        $scale = 72 / 25.4;
+        foreach ($this->pageOperators($pdf) as $operators) {
+            $this->assertSame(1, preg_match('/BT [0-9.]+ ([0-9.]+) Td \(DADOS ADICIONAIS\) Tj ET/', $operators, $titulo));
+            //o título do rodapé é impresso 0,2 mm abaixo do topo do bloco, com fonte de 7,5 pt
+            $yRodape = $altura - ((float) $titulo[1]) / $scale - 0.2 - 7.5 * 25.4 / 72;
+            preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
+            foreach ($rects as $rect) {
+                [, $y, , $h] = $this->pdfRectToMillimeters($rect, $altura);
+                if ($y < $yRodape - 0.05) {
+                    $this->assertLessThanOrEqual($yRodape + 0.05, $y + $h);
+                }
+            }
+        }
+    }
+
+    /**
+     * Lado da imagem do QR Code: o símbolo com o lado mínimo da NT mais 4 módulos de margem livre de cada lado
+     */
+    private function ladoComMargemLivre(string $xml, float $lado): float
+    {
+        preg_match('/<qrCode>(.*)<\/qrCode>/', $xml, $match);
+        $modulos = (new \Com\Tecnick\Barcode\Barcode())
+            ->getBarcodeObj('QRCODE,M', html_entity_decode($match[1]), -4, -4, 'black', [-4, -4, -4, -4])
+            ->getArray()['ncols'];
+
+        return $lado * ($modulos + 8) / $modulos;
+    }
+
+    /**
+     * @return array<int, string> operadores de cada folha
+     */
+    private function pageOperators(string $pdf): array
+    {
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $matches);
+        $paginas = [];
+        foreach ($matches[1] as $stream) {
+            $decoded = @gzuncompress($stream);
+            if ($decoded !== false && strpos($decoded, '(DADOS ADICIONAIS) Tj') !== false) {
+                $paginas[] = $decoded;
+            }
+        }
+
+        return $paginas;
+    }
+
     private function decompressedPdfOperators(string $pdf): string
     {
         preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $matches);
@@ -396,10 +556,9 @@ class DanfeAbiTest extends TestCase
      * @param array<int, string> $rect
      * @return array{float, float, float, float}
      */
-    private function pdfRectToMillimeters(array $rect): array
+    private function pdfRectToMillimeters(array $rect, float $pageHeight = 297.0): array
     {
         $scale = 72 / 25.4;
-        $pageHeight = 297.0;
         $h = ((float) $rect[4]) / $scale;
         $y = $pageHeight - (((float) $rect[2]) / $scale);
 

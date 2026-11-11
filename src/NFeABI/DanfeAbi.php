@@ -310,6 +310,11 @@ class DanfeAbi extends DaCommon
      */
     protected $linhasFisco = [];
     /**
+     * Linhas do Reservado ao Fisco impressas no corpo da última folha
+     * @var array
+     */
+    protected $fiscoContinuacao = [];
+    /**
      * @var string
      */
     protected $imagemQrCode = '';
@@ -425,7 +430,7 @@ class DanfeAbi extends DaCommon
             $this->cabecalho($indice + 1, $totalFolhas);
             foreach ($itens as $item) {
                 if ($item['bloco']['tipo'] === 'campos') {
-                    $this->desenharCampos($item['y'], $item['bloco']);
+                    $this->desenharCampos($item['y'], $item['bloco'], $item['indices'], $item['continuacao']);
                 } else {
                     $this->desenharTabela($item['y'], $item['bloco'], $item['indices'], $item['continuacao']);
                 }
@@ -554,11 +559,16 @@ class DanfeAbi extends DaCommon
             $this->informacoesRodape[] = 'CONTINUA NO CORPO DA ÚLTIMA FOLHA';
             $this->informacoesContinuacao = array_slice($linhas, $capacidade - 1);
         }
-        $this->linhasFisco = array_slice(
-            $this->quebrarLinhas($this->textoFisco(), $this->wInformacoes - 1.5, $fonte),
-            0,
-            $this->capacidadeLinhas(self::ALTURA_RESERVADO_FISCO)
-        );
+        //o Reservado ao Fisco segue a mesma regra, para nenhum conteúdo do XML se perder (item 6.6)
+        $linhas = $this->quebrarLinhas($this->textoFisco(), $this->wInformacoes - 1.5, $fonte);
+        $capacidade = $this->capacidadeLinhas(self::ALTURA_RESERVADO_FISCO);
+        $this->fiscoContinuacao = [];
+        $this->linhasFisco = $linhas;
+        if (count($linhas) > $capacidade) {
+            $this->linhasFisco = array_slice($linhas, 0, $capacidade - 1);
+            $this->linhasFisco[] = 'CONTINUA NO CORPO DA ÚLTIMA FOLHA';
+            $this->fiscoContinuacao = array_slice($linhas, $capacidade - 1);
+        }
     }
 
     /**
@@ -593,9 +603,9 @@ class DanfeAbi extends DaCommon
                 $colunas = array_merge($colunas, [
                     ['Nº', 0.04, 'C'],
                     ['CPF/CNPJ', 0.125, 'L'],
-                    ['NOME / RAZÃO SOCIAL', 0.165, 'L'],
+                    ['NOME / RAZÃO SOCIAL', 0.155, 'L'],
                     [$percentual, 0.085, 'R'],
-                    ['CONTRIB.', 0.04, 'C'],
+                    ['CONTRIB.', 0.05, 'C'],
                     ['DECL.', 0.045, 'C'],
                 ]);
             }
@@ -627,18 +637,21 @@ class DanfeAbi extends DaCommon
         if (!empty($this->gInfTrib)) {
             $blocos[] = $this->blocoCampos('CÁLCULO DO IBS E DA CBS (DECLARANTE)', $this->linhasCalculo());
         }
-        if (!empty($this->informacoesContinuacao)) {
+        $continuacoes = [
+            'INFORMAÇÕES COMPLEMENTARES (CONTINUAÇÃO)' => $this->informacoesContinuacao,
+            'RESERVADO AO FISCO (CONTINUAÇÃO)' => $this->fiscoContinuacao,
+        ];
+        foreach ($continuacoes as $titulo => $continuacao) {
+            if (empty($continuacao)) {
+                continue;
+            }
             $linhas = [];
-            foreach ($this->informacoesContinuacao as $linha) {
+            foreach ($continuacao as $linha) {
                 $linhas[] = [$linha];
             }
-            $blocos[] = $this->tabela(
-                'INFORMAÇÕES COMPLEMENTARES (CONTINUAÇÃO)',
-                [['', 1, 'L']],
-                $linhas,
-                [],
-                false
-            );
+            $tabela = $this->tabela($titulo, [['', 1, 'L']], $linhas, [], false);
+            $tabela['ultimaFolha'] = true;
+            $blocos[] = $tabela;
         }
         return $blocos;
     }
@@ -646,8 +659,11 @@ class DanfeAbi extends DaCommon
     /**
      * Distribui os blocos do corpo pelas folhas (NT 2026.001, item 6.5)
      *
-     * Blocos de campos e linhas de listagem não são divididos entre folhas. Cada
-     * folha recebe ao menos um item, então não há folha só com cabeçalho e rodapé.
+     * Blocos de campos e linhas de listagem não são divididos entre folhas. Um bloco
+     * de campos maior que a área útil inteira (ex.: dezenas de corretores) é dividido
+     * por linha, para não invadir o rodapé. As continuações das informações
+     * complementares e do fisco vão inteiras para a última folha. Cada folha recebe
+     * ao menos um item, então não há folha só com cabeçalho e rodapé.
      *
      * @param array $blocos
      * @return array lista de folhas, cada uma com os itens e a posição vertical de cada um
@@ -659,15 +675,23 @@ class DanfeAbi extends DaCommon
         $folhas = [[]];
         $folha = 0;
         $y = $topo;
-        foreach ($blocos as $bloco) {
-            if ($bloco['tipo'] === 'campos') {
-                if ($y + $bloco['h'] > $limite && !empty($folhas[$folha])) {
-                    $folhas[++$folha] = [];
-                    $y = $topo;
+        $continuacoesIniciadas = false;
+        foreach ($blocos as $k => $bloco) {
+            $necessario = $bloco['h'];
+            if (!empty($bloco['ultimaFolha']) && !$continuacoesIniciadas) {
+                //as continuações são os últimos blocos e precisam caber juntas na folha atual
+                $continuacoesIniciadas = true;
+                $necessario = 0;
+                foreach (array_slice($blocos, $k) as $restante) {
+                    $necessario += $restante['h'] + self::ESPACO_ENTRE_BLOCOS;
                 }
-                $folhas[$folha][] = ['bloco' => $bloco, 'y' => $y];
-                $y += $bloco['h'] + self::ESPACO_ENTRE_BLOCOS;
-                continue;
+            }
+            $mudaDeFolha = $bloco['tipo'] === 'campos' || !empty($bloco['ultimaFolha'])
+                ? $y + $necessario > $limite
+                : false;
+            if ($mudaDeFolha && !empty($folhas[$folha])) {
+                $folhas[++$folha] = [];
+                $y = $topo;
             }
             $indices = [];
             $yInicio = $y;
@@ -1324,7 +1348,8 @@ class DanfeAbi extends DaCommon
         if ($chaves !== '') {
             $partes[] = "NF-e ABI REFERENCIADA:\n" . $chaves;
         }
-        $chaves = $this->listaChaves('chNFePagAnt');
+        //chaves de pagamento antecipado só quando tpPagAnt=2 (item 6.7)
+        $chaves = $this->getTagValue($this->ide, 'tpPagAnt') === '2' ? $this->listaChaves('chNFePagAnt') : '';
         if ($chaves !== '') {
             $partes[] = "NF-e ABI DE PAGAMENTO ANTECIPADO:\n" . $chaves;
         }
@@ -1600,11 +1625,18 @@ class DanfeAbi extends DaCommon
      */
     protected function blocoCampos($titulo, array $linhas)
     {
-        $h = self::ALTURA_TITULO_BLOCO;
+        $alturas = [];
         foreach ($linhas as $linha) {
-            $h += $linha['h'];
+            $alturas[] = $linha['h'];
         }
-        return ['tipo' => 'campos', 'titulo' => $titulo, 'linhas' => $linhas, 'h' => $h];
+        return [
+            'tipo' => 'campos',
+            'titulo' => $titulo,
+            'linhas' => $linhas,
+            'alturas' => $alturas,
+            'hInicio' => self::ALTURA_TITULO_BLOCO,
+            'h' => self::ALTURA_TITULO_BLOCO + array_sum($alturas),
+        ];
     }
 
     /**
@@ -1691,7 +1723,7 @@ class DanfeAbi extends DaCommon
             $linhasRotulo = max($linhasRotulo, count($colunas[$i]['rotulo']));
             $x += $w;
         }
-        $hCabecalhoColunas = $comGrade ? 0.9 + $linhasRotulo * $this->alturaLinha(self::FONTE_ROTULO) : 0;
+        $hCabecalhoColunas = $comGrade ? 1.3 + $linhasRotulo * $this->alturaLinha(self::FONTE_ROTULO) : 0;
         $hGrupos = empty($grupos) ? 0 : 0.9 + $this->alturaLinha(self::FONTE_ROTULO);
         $celulas = [];
         $alturas = [];
@@ -1707,6 +1739,7 @@ class DanfeAbi extends DaCommon
                 ? 0.9 + $maior * $this->alturaLinha(self::FONTE_TABELA)
                 : $maior * $this->alturaLinha(self::FONTE_TEXTO);
         }
+        $hInicio = self::ALTURA_TITULO_BLOCO + $hGrupos + $hCabecalhoColunas + ($comGrade ? 0 : 1.6);
         return [
             'tipo' => 'tabela',
             'titulo' => $titulo,
@@ -1718,22 +1751,39 @@ class DanfeAbi extends DaCommon
             'alturas' => $alturas,
             'hGrupos' => $hGrupos,
             'hCabecalhoColunas' => $hCabecalhoColunas,
-            'hInicio' => self::ALTURA_TITULO_BLOCO + $hGrupos + $hCabecalhoColunas + ($comGrade ? 0 : 1.6),
+            'hInicio' => $hInicio,
+            'h' => $hInicio + array_sum($alturas),
         ];
     }
 
     /**
-     * Imprime um bloco de campos
+     * Imprime as linhas de um bloco de campos que cabem na folha
      * @param float $y
      * @param array $bloco
+     * @param array $indices
+     * @param bool $continuacao
      */
-    protected function desenharCampos($y, array $bloco)
+    protected function desenharCampos($y, array $bloco, array $indices, $continuacao)
     {
-        $y += $this->tituloBloco($y, $bloco['titulo']);
-        foreach ($bloco['linhas'] as $linha) {
-            $this->desenharLinhaCampos($y, $linha);
-            $y += $linha['h'];
+        $y += $this->tituloBloco($y, $this->tituloContinuacao($bloco['titulo'], $continuacao));
+        foreach ($indices as $i) {
+            $this->desenharLinhaCampos($y, $bloco['linhas'][$i]);
+            $y += $bloco['linhas'][$i]['h'];
         }
+    }
+
+    /**
+     * Na continuação o título recebe "(CONTINUAÇÃO)" (item 6.5)
+     * @param string $titulo
+     * @param bool $continuacao
+     * @return string
+     */
+    protected function tituloContinuacao($titulo, $continuacao)
+    {
+        if ($continuacao && substr($titulo, -strlen('(CONTINUAÇÃO)')) !== '(CONTINUAÇÃO)') {
+            return $titulo . ' (CONTINUAÇÃO)';
+        }
+        return $titulo;
     }
 
     /**
@@ -1774,12 +1824,8 @@ class DanfeAbi extends DaCommon
      */
     protected function desenharTabela($y, array $tabela, array $indices, $continuacao)
     {
-        $titulo = $tabela['titulo'];
-        //na continuação o título recebe "(CONTINUAÇÃO)" e a linha de títulos das colunas se repete
-        if ($continuacao && substr($titulo, -strlen('(CONTINUAÇÃO)')) !== '(CONTINUAÇÃO)') {
-            $titulo .= ' (CONTINUAÇÃO)';
-        }
-        $y += $this->tituloBloco($y, $titulo);
+        //na continuação a linha de títulos das colunas se repete
+        $y += $this->tituloBloco($y, $this->tituloContinuacao($tabela['titulo'], $continuacao));
         $yInicio = $y;
         $x0 = $this->margesq;
         $fonteRotulo = $this->fonte(self::FONTE_ROTULO);
@@ -1883,8 +1929,8 @@ class DanfeAbi extends DaCommon
         if ($texto === '') {
             return [''];
         }
-        //mede no mesmo charset em que o textBox imprime
-        $convertido = mb_convert_encoding($texto, 'Windows-1252', 'UTF-8');
+        //mede com a mesma conversão que o textBox usa para imprimir
+        $convertido = $this->pdf->convertToIso($texto);
         $this->pdf->setFont($fonte['font'], $fonte['style'], $fonte['size']);
         $this->pdf->wordWrap($convertido, $largura);
         $linhas = [];
