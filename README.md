@@ -87,6 +87,7 @@ Ou ainda alterando o composer.json do seu aplicativo inserindo:
 
 - [DANFE](docs/Danfe.md)
 - [DANFSe](docs/Danfse.md)
+- [DANFE-ABI](docs/DanfeAbi.md)
 
 ## Log de mudanças e versões
 Acompanhe o [CHANGELOG](CHANGELOG.md) para maiores informações sobre as alterações recentes.

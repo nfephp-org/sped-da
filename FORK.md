@@ -40,7 +40,7 @@ saltar de v1.0.1 para ela no próximo `composer update`. Se for criar tag, valid
 ### Classes efetivamente usadas em produção
 
 `Danfe` (NF-e 55) · `Danfce` (NFC-e 65) · `Dacte` (CT-e 57) · `DacteOS` (CT-e OS 67) ·
-`Damdfe` (MDF-e 58) · `Daevento` (NFe/CTe/MDFe)
+`Damdfe` (MDF-e 58) · `Daevento` (NFe/CTe/MDFe) · `DanfeAbi` (NF-e ABI 77, só existe no fork)
 
 **Não** são usadas: `DanfeVarejo`, `Danfse` (NFS-e), `Dabpe` (BP-e), `DanfeEtiqueta`.
 Mudanças do upstream nesses arquivos podem ser aceitas sem medo.
@@ -55,7 +55,10 @@ $danfe   = new Danfe($xml);   $danfe->setDefaultFont('arial');   $danfe->printPa
 $dacte   = new Dacte($xml);   $dacte->setDefaultFont('arial');   $dacte->printParameters('P','A4',5,6);
 $dacteos = new DacteOS($xml); $dacteos->setDefaultFont('arial'); $dacteos->printParameters('P','A4',6,6);
 $damdfe  = new Damdfe($xml);  $damdfe->setDefaultFont('arial');  $damdfe->printParameters('P','A4',5,5);
+$danfeabi = new DanfeAbi($xml); $danfeabi->setDefaultFont('arial'); $danfeabi->printParameters('','A4',5,5);
 ```
+
+No `DanfeAbi`, passe a orientação vazia: ela segue o `tpImp` do XML, como pede a NT.
 
 ---
 
@@ -158,6 +161,23 @@ Outras correções aqui: máscara da chave de acesso com 11 grupos (era 9, e os 
   `html_entity_decode()` antes de medir e desenhar. O upstream usa o texto cru.
   Afeta **todos** os documentos, já que é a base de renderização.
   (Era `utf8_decode()`, deprecated no PHP 8.2 e removido no 9.)
+
+### `src/Legacy/Pdf.php`
+
+- `convertToIso()` (usado pelo `textBox()`) converte para **Windows-1252**, não ISO-8859-1.
+  As fontes do FPDF são WinAnsi; na ISO-8859-1 o travessão e a meia-risca viravam "?".
+  As letras acentuadas são idênticas nas duas codificações. O upstream ainda usa ISO-8859-1.
+
+### NF-e ABI (`src/NFeABI/DanfeAbi.php`) — só existe no fork
+
+- DANFE-ABI conforme o capítulo 6 da NT 2026.001 v1.00. Não há equivalente no upstream.
+- Segue o padrão das demais classes (`DaCommon`, helpers do `Legacy\Common` e `Legacy\Pdf`,
+  parsing por DOM). Do `Danfse` aproveita o QR Code via `tc-lib-barcode`.
+- Força A4 e margem mínima de 5 mm. Recusa `tpImp=0` e `tpNF=2` (transição).
+- Paginação própria (item 6.5 da NT): cabeçalho e rodapé repetidos em todas as folhas,
+  blocos e linhas de listagem nunca divididos.
+- Lê de forma tolerante campos da NT ainda ausentes no XSD 1.00 (`tpPagAnt`, `nRIP`, `CNO`...).
+- Especificação e decisões: `nfe-abi/docs/specs/003-danfe-abi.md`.
 
 ### Eventos (`Daevento` de NFe, CTe e MDFe)
 
