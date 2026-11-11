@@ -50,6 +50,21 @@ $danfe->logoParameters($logo);              // logomarca no bloco do emitente (o
 $danfe->creditsIntegratorFooter('...');     // sem efeito: o rodapé é o bloco Dados adicionais da NT
 ```
 
+## Padrão visual
+
+Segue o DANFE da NF-e (`Danfe`) desta biblioteca:
+
+- caixas de campo com cantos arredondados;
+- rótulo em 6 pt no topo e valor em 10 pt negrito, alinhado pela base. Um valor longo tem a fonte reduzida até caber em uma linha, como faz o `Danfe`, mas nunca abaixo de 7 pt (mínimo da NT); abaixo disso quebra a linha;
+- alinhamento do valor:
+  - dinheiro, área e percentuais à direita;
+  - nomes, logradouro, cartório e descrições à esquerda;
+  - códigos, datas, documentos e o campo sem informação ("—") centralizados;
+- títulos de bloco em 7 pt negrito; rótulos do rodapé em negrito;
+- cabeçalho no mesmo desenho: emitente centralizado (nome em 12 pt), "DANFE-ABI" em 14 pt, Nº e série em 10 pt negrito, folha em itálico e chave em 8 pt negrito.
+
+Onde a NT pede algo próprio (cinza no cabeçalho das listagens e no valor total, transmitentes e adquirentes lado a lado na paisagem), vale a NT.
+
 ## O que a classe segue da NT 2026.001
 
 - Ordem dos blocos: Identificação, Transmitentes, Adquirentes, Imóvel, Operação, Pagamento inicialmente previsto, Cálculo do IBS e da CBS, Dados adicionais.

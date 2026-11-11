@@ -470,16 +470,42 @@ class DanfeAbiTest extends TestCase
     private function assertDentroDasMargens(string $pdf, string $orientacao): void
     {
         [$largura, $altura] = $orientacao === 'L' ? [297.0, 210.0] : [210.0, 297.0];
-        $operators = $this->decompressedPdfOperators($pdf);
-        preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
-        $this->assertNotEmpty($rects);
-        foreach ($rects as $rect) {
-            [$x, $y, $w, $h] = $this->pdfRectToMillimeters($rect, $altura);
+        $caixas = $this->caixas($this->decompressedPdfOperators($pdf), $altura);
+        $this->assertGreaterThan(20, count($caixas));
+        foreach ($caixas as [$x, $y, $w, $h]) {
             $this->assertGreaterThanOrEqual(4.99, $x);
             $this->assertLessThanOrEqual($largura - 4.99, $x + $w);
             $this->assertGreaterThanOrEqual(4.99, $y);
             $this->assertLessThanOrEqual($altura - 4.99, $y + $h);
         }
+    }
+
+    /**
+     * Retângulos (re) e caixas de cantos arredondados (caminhos m/l/c), em milímetros a partir do topo
+     * @return array<int, array{float, float, float, float}> x, y, largura e altura
+     */
+    private function caixas(string $operators, float $pageHeight): array
+    {
+        $scale = 72 / 25.4;
+        preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
+        $caixas = [];
+        foreach ($rects as $rect) {
+            $caixas[] = $this->pdfRectToMillimeters($rect, $pageHeight);
+        }
+        preg_match_all('/[0-9.]+ [0-9.]+ m\n(?:[0-9. ]+ [lc] ?\n)+[SBf]\n/', $operators, $caminhos);
+        foreach ($caminhos[0] as $caminho) {
+            preg_match_all('/([0-9.]+) ([0-9.]+) [mlc] ?\n/', $caminho, $pontos);
+            $xs = array_map('floatval', $pontos[1]);
+            $ys = array_map('floatval', $pontos[2]);
+            $caixas[] = [
+                round(min($xs) / $scale, 2),
+                round($pageHeight - max($ys) / $scale, 2),
+                round((max($xs) - min($xs)) / $scale, 2),
+                round((max($ys) - min($ys)) / $scale, 2),
+            ];
+        }
+
+        return $caixas;
     }
 
     /**
@@ -491,11 +517,11 @@ class DanfeAbiTest extends TestCase
         $scale = 72 / 25.4;
         foreach ($this->pageOperators($pdf) as $operators) {
             $this->assertSame(1, preg_match('/BT [0-9.]+ ([0-9.]+) Td \(DADOS ADICIONAIS\) Tj ET/', $operators, $titulo));
-            //o título do rodapé é impresso 0,2 mm abaixo do topo do bloco, com fonte de 7,5 pt
-            $yRodape = $altura - ((float) $titulo[1]) / $scale - 0.2 - 7.5 * 25.4 / 72;
-            preg_match_all('/([0-9.]+) ([0-9.]+) ([0-9.]+) (-?[0-9.]+) re [SfB]/', $operators, $rects, PREG_SET_ORDER);
-            foreach ($rects as $rect) {
-                [, $y, , $h] = $this->pdfRectToMillimeters($rect, $altura);
+            //a linha de base do título do rodapé fica 7 pt abaixo do topo do bloco
+            $yRodape = $altura - ((float) $titulo[1]) / $scale - 7 * 25.4 / 72;
+            $caixas = $this->caixas($operators, $altura);
+            $this->assertGreaterThan(5, count($caixas));
+            foreach ($caixas as [, $y, , $h]) {
                 if ($y < $yRodape - 0.05) {
                     $this->assertLessThanOrEqual($yRodape + 0.05, $y + $h);
                 }

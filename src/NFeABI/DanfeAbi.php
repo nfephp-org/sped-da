@@ -27,12 +27,14 @@ class DanfeAbi extends DaCommon
     //margem mínima em cada lado da folha (NT 2026.001, item 6.1)
     const MARGEM_MINIMA = 5;
     //tamanhos de fonte em pontos: a NT exige no mínimo 5 pt nos títulos e 7 pt no conteúdo
+    //os tamanhos seguem o DANFE da NF-e: rótulo 6 pt, valor 10 pt negrito, título de bloco 7 pt negrito
     const FONTE_ROTULO = 6;
-    const FONTE_CONTEUDO = 8;
-    const FONTE_TABELA = 7.5;
+    const FONTE_CONTEUDO = 10;
+    const FONTE_MINIMA_CONTEUDO = 7;
+    const FONTE_TABELA = 7;
     const FONTE_TEXTO = 7;
-    const FONTE_TITULO_BLOCO = 7.5;
-    const ALTURA_TITULO_BLOCO = 3.6;
+    const FONTE_TITULO_BLOCO = 7;
+    const ALTURA_TITULO_BLOCO = 3.2;
     const ESPACO_ENTRE_BLOCOS = 0.8;
     const ALTURA_CONTINUA = 4;
     const ALTURA_RESERVADO_FISCO = 12;
@@ -43,6 +45,14 @@ class DanfeAbi extends DaCommon
     const CINZA_ESCURO = 215;
     const TRACO = '—';
     const SEPARADOR = ' – ';
+    //campos de texto longo, alinhados à esquerda como nome e endereço no DANFE da NF-e
+    const ROTULOS_A_ESQUERDA = [
+        'DESCRIÇÃO (OUTRAS ESPÉCIES)',
+        'CARTÓRIO DE REGISTRO DE IMÓVEIS',
+        'LOGRADOURO',
+        'OBSERVAÇÕES SOBRE O LOCAL',
+        'NOME DO CORRETOR',
+    ];
 
     //descrições dos campos codificados, conforme o leiaute (Anexo I e NT 2026.001)
     //e a Tabela de Códigos NF-e ABI v1.01
@@ -743,9 +753,9 @@ class DanfeAbi extends DaCommon
         $y = $this->margsup + $this->tituloBloco($this->margsup, 'IDENTIFICAÇÃO DA NF-E ABI');
         list($w1, $w2, $w3) = $this->largurasQuadro();
         $h = $this->hQuadro;
-        $this->pdf->rect($x, $y, $w1, $h);
-        $this->pdf->rect($x + $w1, $y, $w2, $h);
-        $this->pdf->rect($x + $w1 + $w2, $y, $w3, $h);
+        $this->caixa($x, $y, $w1, $h);
+        $this->caixa($x + $w1, $y, $w2, $h);
+        $this->caixa($x + $w1 + $w2, $y, $w3, $h);
 
         //emitente
         $wLogo = $this->larguraLogo($w1);
@@ -796,24 +806,25 @@ class DanfeAbi extends DaCommon
         $y += $this->tituloBloco($y, 'DADOS ADICIONAIS');
         $hCaixa = $this->hRodape - self::ALTURA_TITULO_BLOCO;
         $wQrCode = $this->wPrint - $this->wInformacoes;
-        $fonteRotulo = $this->fonte(self::FONTE_ROTULO);
+        //rótulos do rodapé em negrito, como no DANFE da NF-e
+        $fonteRotulo = $this->fonte(self::FONTE_ROTULO, 'B');
         $fonteTexto = $this->fonte(self::FONTE_TEXTO);
 
-        $this->pdf->rect($x, $y, $this->wInformacoes, $this->hInformacoes);
-        $this->texto($x, $y + 0.4, $this->wInformacoes, 'INFORMAÇÕES COMPLEMENTARES', $fonteRotulo);
+        $this->caixa($x, $y, $this->wInformacoes, $this->hInformacoes);
+        $this->texto($x, $y + 0.15, $this->wInformacoes, 'INFORMAÇÕES COMPLEMENTARES', $fonteRotulo);
         $informacoes = implode("\n", $this->informacoesRodape);
         $this->texto($x, $y + $this->yConteudo(), $this->wInformacoes, $informacoes, $fonteTexto);
 
         $yFisco = $y + $this->hInformacoes;
-        $this->pdf->rect($x, $yFisco, $this->wInformacoes, self::ALTURA_RESERVADO_FISCO);
-        $this->texto($x, $yFisco + 0.4, $this->wInformacoes, 'RESERVADO AO FISCO', $fonteRotulo);
+        $this->caixa($x, $yFisco, $this->wInformacoes, self::ALTURA_RESERVADO_FISCO);
+        $this->texto($x, $yFisco + 0.15, $this->wInformacoes, 'RESERVADO AO FISCO', $fonteRotulo);
         $fisco = implode("\n", $this->linhasFisco);
         $this->texto($x, $yFisco + $this->yConteudo(), $this->wInformacoes, $fisco, $fonteTexto);
 
         //nada é sobreposto à área do QR Code (item 6.4)
         $xQr = $x + $this->wInformacoes;
-        $this->pdf->rect($xQr, $y, $wQrCode, $hCaixa);
-        $this->texto($xQr, $y + 0.4, $wQrCode, 'CONSULTA VIA QR CODE', $fonteRotulo);
+        $this->caixa($xQr, $y, $wQrCode, $hCaixa);
+        $this->texto($xQr, $y + 0.15, $wQrCode, 'CONSULTA VIA QR CODE', $fonteRotulo);
         $yImagem = $y + $this->yConteudo();
         if ($this->imagemQrCode !== '') {
             $this->pdf->image(
@@ -1475,16 +1486,17 @@ class DanfeAbi extends DaCommon
         $documento = $this->getTagValue($this->emit, 'CNPJ') !== ''
             ? 'CNPJ: ' . $this->documento($this->emit)
             : 'CPF: ' . $this->documento($this->emit);
+        //mesmos tamanhos e centralização da identificação do emitente do DANFE da NF-e
         $itens = [
-            ['EMITENTE', $this->fonte(self::FONTE_ROTULO)],
-            [$this->getTagValue($this->emit, 'xNome'), $this->fonte(10, 'B')],
-            [$this->getTagValue($this->emit, 'xFant'), $this->fonte(self::FONTE_TEXTO)],
-            [$linha1, $this->fonte(self::FONTE_CONTEUDO)],
-            [$linha2, $this->fonte(self::FONTE_CONTEUDO)],
-            [$fone !== '' ? 'Fone: ' . $fone : '', $this->fonte(self::FONTE_CONTEUDO)],
-            [$documento, $this->fonte(self::FONTE_CONTEUDO, 'B')],
+            ['IDENTIFICAÇÃO DO EMITENTE', $this->fonte(self::FONTE_ROTULO, 'I')],
+            [$this->getTagValue($this->emit, 'xNome'), $this->fonte(12, 'B')],
+            [$this->getTagValue($this->emit, 'xFant'), $this->fonte(8)],
+            [$linha1, $this->fonte(8)],
+            [$linha2, $this->fonte(8)],
+            [$fone !== '' ? 'Fone: ' . $fone : '', $this->fonte(8)],
+            [$documento, $this->fonte(8, 'B')],
         ];
-        return $this->itensComLinhas($itens, $w, 'L');
+        return $this->itensComLinhas($itens, $w, 'C');
     }
 
     /**
@@ -1498,13 +1510,10 @@ class DanfeAbi extends DaCommon
         $nNF = str_pad($this->getTagValue($this->ide, 'nNF'), 9, '0', STR_PAD_LEFT);
         $itens = [
             ['DANFE-ABI', $this->fonte(14, 'B')],
-            [
-                'Documento Auxiliar da Nota Fiscal Eletrônica de Alienação de Bens Imóveis',
-                $this->fonte(self::FONTE_TEXTO),
-            ],
-            ['Nº ' . $this->formatField($nNF, '###.###.###'), $this->fonte(9, 'B')],
-            ['SÉRIE ' . str_pad($this->getTagValue($this->ide, 'serie'), 3, '0', STR_PAD_LEFT), $this->fonte(9, 'B')],
-            [$folha, $this->fonte(self::FONTE_CONTEUDO)],
+            ['Documento Auxiliar da Nota Fiscal Eletrônica de Alienação de Bens Imóveis', $this->fonte(8)],
+            ['Nº ' . $this->formatField($nNF, '###.###.###'), $this->fonte(10, 'B')],
+            ['SÉRIE ' . str_pad($this->getTagValue($this->ide, 'serie'), 3, '0', STR_PAD_LEFT), $this->fonte(10, 'B')],
+            [$folha, $this->fonte(8, 'I')],
         ];
         return $this->itensComLinhas($itens, $w, 'C');
     }
@@ -1517,8 +1526,8 @@ class DanfeAbi extends DaCommon
     protected function itensChave($w)
     {
         $chave = $this->formatarChave($this->chaveAcesso());
-        //a chave é impressa em uma linha; a fonte só é reduzida até o mínimo de 7 pt
-        $tamanho = 9;
+        //a chave é impressa em uma linha, com 8 pt como no DANFE da NF-e; a fonte só é reduzida até 7 pt
+        $tamanho = 8;
         $this->pdf->setFont($this->fontePadrao, 'B', $tamanho);
         while ($tamanho > 7 && $this->pdf->getStringWidth($chave) > $w - 2) {
             $tamanho -= 0.5;
@@ -1528,9 +1537,9 @@ class DanfeAbi extends DaCommon
         $urlChave = $this->getTagValue($this->infNFeSupl, 'urlChave');
         $consulta .= $urlChave !== '' ? ', em ' . $urlChave : '.';
         return $this->itensComLinhas([
-            ['CHAVE DE ACESSO', $this->fonte(self::FONTE_ROTULO)],
+            ['CHAVE DE ACESSO', $this->fonte(self::FONTE_ROTULO), 'L'],
             [$chave, $this->fonte($tamanho, 'B')],
-            [$consulta, $this->fonte(self::FONTE_TEXTO)],
+            [$consulta, $this->fonte(8)],
         ], $w, 'C');
     }
 
@@ -1549,9 +1558,9 @@ class DanfeAbi extends DaCommon
 
     /**
      * Quebra o texto de cada item na largura da coluna, descartando os vazios
-     * @param array $itens lista de [texto, fonte]
+     * @param array $itens lista de [texto, fonte, alinhamento opcional]
      * @param float $w
-     * @param string $alinhamento
+     * @param string $alinhamento alinhamento dos itens que não informam o próprio
      * @return array lista de [linhas, fonte, alinhamento]
      */
     protected function itensComLinhas(array $itens, $w, $alinhamento)
@@ -1561,7 +1570,12 @@ class DanfeAbi extends DaCommon
             if (trim($item[0]) === '') {
                 continue;
             }
-            $resultado[] = [$this->quebrarLinhas($item[0], $w - 1.5, $item[1]), $item[1], $alinhamento, $w];
+            $resultado[] = [
+                $this->quebrarLinhas($item[0], $w - 1.5, $item[1]),
+                $item[1],
+                isset($item[2]) ? $item[2] : $alinhamento,
+                $w,
+            ];
         }
         return $resultado;
     }
@@ -1672,16 +1686,17 @@ class DanfeAbi extends DaCommon
         foreach ($campos as $i => $campo) {
             $w = $i === $ultimo ? $this->wPrint - $x : round($this->wPrint * $campo[2], 2);
             $opcoes = isset($campo[3]) ? $campo[3] : [];
+            $valor = $this->traco($campo[1]);
+            $fonte = $this->fonte($this->tamanhoQueCabe($valor, $w - 1.5), 'B');
             $celula = [
                 'x' => $x,
                 'w' => $w,
                 'rotulo' => $this->quebrarLinhas($campo[0], $w - 1.5, $this->fonte(self::FONTE_ROTULO)),
-                'valor' => $this->quebrarLinhas(
-                    $this->traco($campo[1]),
-                    $w - 1.5,
-                    $this->fonte(self::FONTE_CONTEUDO, 'B')
-                ),
-                'alinhamento' => isset($opcoes['alinhamento']) ? $opcoes['alinhamento'] : 'L',
+                'valor' => $this->quebrarLinhas($valor, $w - 1.5, $fonte),
+                'fonte' => $fonte,
+                'alinhamento' => isset($opcoes['alinhamento'])
+                    ? $opcoes['alinhamento']
+                    : $this->alinhamentoValor($campo[0], $valor),
                 'destaque' => !empty($opcoes['destaque']),
             ];
             $linhasRotulo = max($linhasRotulo, count($celula['rotulo']));
@@ -1691,9 +1706,54 @@ class DanfeAbi extends DaCommon
         $yValor = 0.4 + $linhasRotulo * $this->alturaLinha(self::FONTE_ROTULO);
         $h = 0;
         foreach ($celulas as $celula) {
-            $h = max($h, $yValor + count($celula['valor']) * $this->alturaLinha(self::FONTE_CONTEUDO) + 0.9);
+            //a linha tem sempre a altura de um valor em 10 pt, como as caixas do DANFE da NF-e
+            $hValor = max(
+                $this->alturaLinha(self::FONTE_CONTEUDO),
+                count($celula['valor']) * $this->alturaLinha($celula['fonte']['size'])
+            );
+            $h = max($h, $yValor + $hValor + 0.9);
         }
         return ['celulas' => $celulas, 'h' => $h, 'yValor' => $yValor];
+    }
+
+    /**
+     * Tamanho do valor: 10 pt, reduzido até caber em uma linha, como faz o DANFE da NF-e,
+     * mas nunca abaixo de 7 pt (NT 2026.001, item 6.1); abaixo disso o texto quebra linha
+     * @param string $valor
+     * @param float $largura
+     * @return float
+     */
+    protected function tamanhoQueCabe($valor, $largura)
+    {
+        $convertido = $this->pdf->convertToIso($valor);
+        $tamanho = self::FONTE_CONTEUDO;
+        while ($tamanho > self::FONTE_MINIMA_CONTEUDO) {
+            $this->pdf->setFont($this->fontePadrao, 'B', $tamanho);
+            if ($this->pdf->getStringWidth($convertido) <= $largura) {
+                break;
+            }
+            $tamanho -= 0.5;
+        }
+        return $tamanho;
+    }
+
+    /**
+     * Alinhamento do valor, no padrão do DANFE da NF-e: valores numéricos à direita,
+     * textos longos (nomes, logradouro, cartório, descrições) à esquerda e os demais,
+     * inclusive o campo sem informação, centralizados
+     * @param string $rotulo
+     * @param string $valor
+     * @return string
+     */
+    protected function alinhamentoValor($rotulo, $valor)
+    {
+        if ($valor === self::TRACO) {
+            return 'C';
+        }
+        if (preg_match('/^(R\$ )?[0-9.]+,[0-9]{2,4}%?$/', $valor)) {
+            return 'R';
+        }
+        return in_array($rotulo, self::ROTULOS_A_ESQUERDA, true) ? 'L' : 'C';
     }
 
     /**
@@ -1795,21 +1855,17 @@ class DanfeAbi extends DaCommon
     {
         foreach ($linha['celulas'] as $celula) {
             $x = $this->margesq + $celula['x'];
-            if ($celula['destaque']) {
-                $this->pdf->setFillColor(self::CINZA, self::CINZA, self::CINZA);
-                $this->pdf->rect($x, $y, $celula['w'], $linha['h'], 'DF');
-                $this->pdf->setFillColor(255, 255, 255);
-            } else {
-                $this->pdf->rect($x, $y, $celula['w'], $linha['h']);
-            }
+            $this->caixa($x, $y, $celula['w'], $linha['h'], $celula['destaque']);
             $rotulo = implode("\n", $celula['rotulo']);
             $this->texto($x, $y + 0.15, $celula['w'], $rotulo, $this->fonte(self::FONTE_ROTULO));
+            //valor alinhado pela base da caixa, como no DANFE da NF-e
+            $hValor = count($celula['valor']) * $this->alturaLinha($celula['fonte']['size']);
             $this->texto(
                 $x,
-                $y + $linha['yValor'],
+                $y + $linha['h'] - 0.9 - $hValor,
                 $celula['w'],
                 implode("\n", $celula['valor']),
-                $this->fonte(self::FONTE_CONTEUDO, 'B'),
+                $celula['fonte'],
                 $celula['alinhamento']
             );
         }
@@ -1845,8 +1901,9 @@ class DanfeAbi extends DaCommon
             $this->pdf->setFillColor(self::CINZA, self::CINZA, self::CINZA);
             foreach ($tabela['colunas'] as $coluna) {
                 $this->pdf->rect($x0 + $coluna['x'], $y, $coluna['w'], $tabela['hCabecalhoColunas'], 'DF');
+                //títulos das colunas centralizados, como na listagem de produtos do DANFE da NF-e
                 $rotulo = implode("\n", $coluna['rotulo']);
-                $this->texto($x0 + $coluna['x'], $y + 0.15, $coluna['w'], $rotulo, $fonteRotulo);
+                $this->texto($x0 + $coluna['x'], $y + 0.15, $coluna['w'], $rotulo, $fonteRotulo, 'C');
             }
             $this->pdf->setFillColor(255, 255, 255);
             $y += $tabela['hCabecalhoColunas'];
@@ -1859,13 +1916,14 @@ class DanfeAbi extends DaCommon
                 if ($tabela['comGrade']) {
                     $this->pdf->rect($x0 + $coluna['x'], $y, $coluna['w'], $h);
                 }
+                $conteudo = implode("\n", $tabela['celulas'][$i][$c]);
                 $this->texto(
                     $x0 + $coluna['x'],
                     $y + ($tabela['comGrade'] ? -0.1 : 0),
                     $coluna['w'],
-                    implode("\n", $tabela['celulas'][$i][$c]),
+                    $conteudo,
                     $tabela['fonte'],
-                    $coluna['alinhamento']
+                    $conteudo === self::TRACO ? 'C' : $coluna['alinhamento']
                 );
             }
             $y += $h;
@@ -1885,7 +1943,7 @@ class DanfeAbi extends DaCommon
     {
         $this->pdf->textBox(
             $this->margesq,
-            $y + 0.2,
+            $y,
             $this->wPrint,
             self::ALTURA_TITULO_BLOCO,
             $titulo,
@@ -1897,6 +1955,24 @@ class DanfeAbi extends DaCommon
             false
         );
         return self::ALTURA_TITULO_BLOCO;
+    }
+
+    /**
+     * Caixa de campo com cantos arredondados, como as do DANFE da NF-e
+     * @param float $x
+     * @param float $y
+     * @param float $w
+     * @param float $h
+     * @param bool $destaque fundo cinza (ex.: valor total da NF-e ABI)
+     */
+    protected function caixa($x, $y, $w, $h, $destaque = false)
+    {
+        if ($destaque) {
+            $this->pdf->setFillColor(self::CINZA, self::CINZA, self::CINZA);
+        }
+        $fonte = $this->fonte(self::FONTE_ROTULO);
+        $this->pdf->textBox($x, $y, $w, $h, '', $fonte, 'T', 'L', true, '', true, 0, 0, $destaque);
+        $this->pdf->setFillColor(255, 255, 255);
     }
 
     /**

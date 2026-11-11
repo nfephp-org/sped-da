@@ -177,6 +177,8 @@ Outras correções aqui: máscara da chave de acesso com 11 grupos (era 9, e os 
 - DANFE-ABI conforme o capítulo 6 da NT 2026.001 v1.00. Não há equivalente no upstream.
 - Segue o padrão das demais classes (`DaCommon`, helpers do `Legacy\Common` e `Legacy\Pdf`,
   parsing por DOM). Do `Danfse` aproveita o QR Code via `tc-lib-barcode`.
+- Visual igual ao do `Danfe` (caixas arredondadas, valor em 10 pt negrito pela base,
+  dinheiro à direita, "—" centralizado), com a redução de fonte limitada a 7 pt pela NT.
 - Força A4 e margem mínima de 5 mm. Recusa `tpImp=0` e `tpNF=2` (transição).
 - Paginação própria (item 6.5 da NT): cabeçalho e rodapé repetidos em todas as folhas,
   blocos e linhas de listagem nunca divididos.
