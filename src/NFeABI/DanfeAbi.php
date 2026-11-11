@@ -1543,7 +1543,8 @@ class DanfeAbi extends DaCommon
         return $this->itensComLinhas([
             ['CHAVE DE ACESSO', $this->fonte(self::FONTE_ROTULO), 'L'],
             [$chave, $this->fonte($tamanho, 'B')],
-            [$consulta, $this->fonte(8)],
+            //menor que o texto de consulta do DANFE da NF-e, que tem uma linha; aqui são três
+            [$consulta, $this->fonte(self::FONTE_TEXTO)],
         ], $w, 'C');
     }
 

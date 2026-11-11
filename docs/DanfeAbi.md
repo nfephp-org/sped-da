@@ -44,7 +44,7 @@ Lança `\Exception` quando a NT não admite DANFE-ABI:
 Todos herdados de `DaCommon`, com o mesmo comportamento dos demais documentos.
 
 ```php
-$danfe->setDefaultFont('arial');            // padrão times
+$danfe->setDefaultFont('arial');            // padrão times; aceita times, arial e helvetica
 $danfe->setCancelFlag(true);                // marca d'água "NF-e ABI CANCELADA"
 $danfe->logoParameters($logo);              // logomarca no bloco do emitente (opcional; os modelos da NT não têm)
 $danfe->creditsIntegratorFooter('...');     // sem efeito: o rodapé é o bloco Dados adicionais da NT
@@ -62,7 +62,7 @@ Segue o DANFE da NF-e (`Danfe`) desta biblioteca:
   - códigos, datas, documentos e o campo sem informação ("—") centralizados;
 - títulos de bloco em 7 pt negrito; rótulos do rodapé em negrito;
 - a folha começa direto no quadro do emitente, sem o título "IDENTIFICAÇÃO DA NF-E ABI", que no modelo da NT só nomeia o bloco;
-- cabeçalho no mesmo desenho: emitente centralizado (nome em 12 pt), "DANFE-ABI" em 14 pt, Nº e série em 10 pt negrito, folha em itálico e chave em 8 pt negrito.
+- cabeçalho no mesmo desenho: emitente centralizado (nome em 12 pt), "DANFE-ABI" em 14 pt, Nº e série em 10 pt negrito, folha em itálico e chave em 8 pt negrito. O texto de consulta sai em 7 pt (no `Danfe` é 8 pt), porque aqui ocupa três linhas.
 
 Onde a NT pede algo próprio (cinza no cabeçalho das listagens e no valor total, transmitentes e adquirentes lado a lado na paisagem), vale a NT.
 
