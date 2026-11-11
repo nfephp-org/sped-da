@@ -35,6 +35,9 @@ class DanfeAbi extends DaCommon
     const FONTE_TEXTO = 7;
     const FONTE_TITULO_BLOCO = 7;
     const ALTURA_TITULO_BLOCO = 3.2;
+    //geometria das caixas de campo do DANFE da NF-e: 7 mm de altura e base do valor 0,5 mm acima do fundo
+    const ALTURA_CAMPO = 7;
+    const BASE_VALOR = 0.5;
     const ESPACO_ENTRE_BLOCOS = 0.8;
     const ALTURA_CONTINUA = 4;
     const ALTURA_RESERVADO_FISCO = 12;
@@ -1704,17 +1707,20 @@ class DanfeAbi extends DaCommon
             $celulas[] = $celula;
             $x += $w;
         }
-        $yValor = 0.4 + $linhasRotulo * $this->alturaLinha(self::FONTE_ROTULO);
-        $h = 0;
+        //com rótulo e valor em uma linha, a caixa tem os 7 mm do DANFE da NF-e; rótulos e valores
+        //quebrados aumentam a caixa sem reduzir o espaço entre o rótulo e o valor
+        $espacoRotuloValor = self::ALTURA_CAMPO - self::BASE_VALOR
+            - $this->alturaLinha(self::FONTE_ROTULO) - $this->alturaLinha(self::FONTE_CONTEUDO);
+        $hRotulo = $linhasRotulo * $this->alturaLinha(self::FONTE_ROTULO);
+        $h = self::ALTURA_CAMPO;
         foreach ($celulas as $celula) {
-            //a linha tem sempre a altura de um valor em 10 pt, como as caixas do DANFE da NF-e
             $hValor = max(
                 $this->alturaLinha(self::FONTE_CONTEUDO),
                 count($celula['valor']) * $this->alturaLinha($celula['fonte']['size'])
             );
-            $h = max($h, $yValor + $hValor + 0.9);
+            $h = max($h, $hRotulo + $espacoRotuloValor + $hValor + self::BASE_VALOR);
         }
-        return ['celulas' => $celulas, 'h' => $h, 'yValor' => $yValor];
+        return ['celulas' => $celulas, 'h' => $h];
     }
 
     /**
@@ -1858,12 +1864,12 @@ class DanfeAbi extends DaCommon
             $x = $this->margesq + $celula['x'];
             $this->caixa($x, $y, $celula['w'], $linha['h'], $celula['destaque']);
             $rotulo = implode("\n", $celula['rotulo']);
-            $this->texto($x, $y + 0.15, $celula['w'], $rotulo, $this->fonte(self::FONTE_ROTULO));
+            $this->texto($x, $y, $celula['w'], $rotulo, $this->fonte(self::FONTE_ROTULO));
             //valor alinhado pela base da caixa, como no DANFE da NF-e
             $hValor = count($celula['valor']) * $this->alturaLinha($celula['fonte']['size']);
             $this->texto(
                 $x,
-                $y + $linha['h'] - 0.9 - $hValor,
+                $y + $linha['h'] - self::BASE_VALOR - $hValor,
                 $celula['w'],
                 implode("\n", $celula['valor']),
                 $celula['fonte'],

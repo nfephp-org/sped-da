@@ -55,7 +55,7 @@ $danfe->creditsIntegratorFooter('...');     // sem efeito: o rodapé é o bloco 
 Segue o DANFE da NF-e (`Danfe`) desta biblioteca:
 
 - caixas de campo com cantos arredondados;
-- rótulo em 6 pt no topo e valor em 10 pt negrito, alinhado pela base. Um valor longo tem a fonte reduzida até caber em uma linha, como faz o `Danfe`, mas nunca abaixo de 7 pt (mínimo da NT); abaixo disso quebra a linha;
+- caixa de 7 mm, com rótulo em 6 pt no topo e valor em 10 pt negrito, alinhado 0,5 mm acima da base, deixando o mesmo espaço entre rótulo e valor do `Danfe`. Um valor longo tem a fonte reduzida até caber em uma linha, como faz o `Danfe`, mas nunca abaixo de 7 pt (mínimo da NT); abaixo disso quebra a linha;
 - alinhamento do valor:
   - dinheiro, área e percentuais à direita;
   - nomes, logradouro, cartório e descrições à esquerda;
