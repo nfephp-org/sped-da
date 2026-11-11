@@ -1125,11 +1125,26 @@ class Pdf extends Fpdf
      * Coincide com a ISO-8859-1 nas letras acentuadas e acrescenta caracteres como o
      * travessão e a meia-risca, que na ISO-8859-1 eram impressos como "?".
      *
+     * Os caracteres de controle U+0080 a U+009F, que aparecem em XML com acentuação
+     * corrompida (ex.: "Ó" codificado duas vezes), mantêm o byte que a conversão para
+     * ISO-8859-1 sempre gerou, para não mudar a impressão desses documentos.
+     *
      * @param string $text
      * @return string
      */
     private function convertToIso($text)
     {
-        return mb_convert_encoding($text, 'Windows-1252', ['UTF-8', 'windows-1252']);
+        $partes = preg_split('/([\x{80}-\x{9F}])/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($partes === false) {
+            //não é UTF-8 válido
+            return mb_convert_encoding($text, 'Windows-1252', ['UTF-8', 'windows-1252']);
+        }
+        $convertido = '';
+        foreach ($partes as $i => $parte) {
+            $convertido .= $i % 2 === 1
+                ? mb_convert_encoding($parte, 'ISO-8859-1', 'UTF-8')
+                : mb_convert_encoding($parte, 'Windows-1252', ['UTF-8', 'windows-1252']);
+        }
+        return $convertido;
     }
 }

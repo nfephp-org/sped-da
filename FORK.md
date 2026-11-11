@@ -166,7 +166,11 @@ Outras correções aqui: máscara da chave de acesso com 11 grupos (era 9, e os 
 
 - `convertToIso()` (usado pelo `textBox()`) converte para **Windows-1252**, não ISO-8859-1.
   As fontes do FPDF são WinAnsi; na ISO-8859-1 o travessão e a meia-risca viravam "?".
-  As letras acentuadas são idênticas nas duas codificações. O upstream ainda usa ISO-8859-1.
+  As letras acentuadas são idênticas nas duas codificações. Os caracteres de controle
+  U+0080–U+009F (XML com acentuação corrompida, ex.: "MOSSORÃ“") mantêm o byte de antes.
+  Validado em 11/11/2026: 38 PDFs de Danfe, Danfce, Dacte, DacteOS, Damdfe e Daevento
+  gerados com todos os XMLs de `examples/` e `tests/` saem idênticos aos do código
+  anterior. O upstream ainda usa ISO-8859-1.
 
 ### NF-e ABI (`src/NFeABI/DanfeAbi.php`) — só existe no fork
 
