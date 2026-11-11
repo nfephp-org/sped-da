@@ -36,7 +36,7 @@ class DanfeAbiTest extends TestCase
         $this->assertStringContainsString('Consulte pela chave de acesso em: www.fazenda.pr.gov.br/nfeabi/consulta', $text);
 
         $ordem = [
-            'IDENTIFICAÇÃO DA NF-E ABI',
+            'DANFE-ABI',
             'TRANSMITENTES',
             'ADQUIRENTES',
             'IDENTIFICAÇÃO DO IMÓVEL',
@@ -397,7 +397,8 @@ class DanfeAbiTest extends TestCase
         foreach ($pages as $i => $page) {
             $text = $this->normalize($page->getText());
             $this->assertStringContainsString('FOLHA ' . ($i + 1) . '/' . $total, $text);
-            $this->assertStringContainsString('IDENTIFICAÇÃO DA NF-E ABI', $text);
+            $this->assertStringContainsString('DANFE-ABI', $text);
+            $this->assertStringNotContainsString('IDENTIFICAÇÃO DA NF-E ABI', $text);
             $this->assertStringContainsString('CONSULTA VIA QR CODE', $text);
             $this->assertStringContainsString('CONTINUA NO CORPO DA ÚLTIMA FOLHA', $text);
             if ($i + 1 < $total) {

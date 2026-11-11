@@ -61,6 +61,7 @@ Segue o DANFE da NF-e (`Danfe`) desta biblioteca:
   - nomes, logradouro, cartório e descrições à esquerda;
   - códigos, datas, documentos e o campo sem informação ("—") centralizados;
 - títulos de bloco em 7 pt negrito; rótulos do rodapé em negrito;
+- a folha começa direto no quadro do emitente, sem o título "IDENTIFICAÇÃO DA NF-E ABI", que no modelo da NT só nomeia o bloco;
 - cabeçalho no mesmo desenho: emitente centralizado (nome em 12 pt), "DANFE-ABI" em 14 pt, Nº e série em 10 pt negrito, folha em itálico e chave em 8 pt negrito.
 
 Onde a NT pede algo próprio (cinza no cabeçalho das listagens e no valor total, transmitentes e adquirentes lado a lado na paisagem), vale a NT.

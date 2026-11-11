@@ -509,7 +509,7 @@ class DanfeAbi extends DaCommon
             ];
         }
         $this->linhasIdentificacao = [];
-        $this->hCabecalho = self::ALTURA_TITULO_BLOCO + $this->hQuadro;
+        $this->hCabecalho = $this->hQuadro;
         foreach ($linhas as $linha) {
             $definicao = [];
             foreach ($linha as $celula) {
@@ -743,14 +743,15 @@ class DanfeAbi extends DaCommon
     }
 
     /**
-     * Imprime o bloco Identificação da NF-e ABI, repetido em todas as folhas
+     * Imprime o bloco Identificação da NF-e ABI, repetido em todas as folhas.
+     * O título do bloco não é impresso: no modelo da NT ele só identifica o bloco, como no DANFE da NF-e
      * @param int $folha
      * @param int $totalFolhas
      */
     protected function cabecalho($folha, $totalFolhas)
     {
         $x = $this->margesq;
-        $y = $this->margsup + $this->tituloBloco($this->margsup, 'IDENTIFICAÇÃO DA NF-E ABI');
+        $y = $this->margsup;
         list($w1, $w2, $w3) = $this->largurasQuadro();
         $h = $this->hQuadro;
         $this->caixa($x, $y, $w1, $h);
