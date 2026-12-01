@@ -303,6 +303,42 @@ class DanfeRtcTest extends TestCase
         $this->assertStringNotContainsString('351234500000023', $linhas[0]);
     }
 
+    /**
+     * A coluna CST do item é a do ICMS (origem/CST ou origem/CSOSN), como na Danfe clássica.
+     * O CST do IBS/CBS não toma o lugar dela (NT 2026.010, item 4.3): ele já está no cClassTrib,
+     * e o rodapé do item segue o modelo da NT, [NCM ...] [cClassTrib ...].
+     */
+    public function testColunaCstMostraOIcms()
+    {
+        $danfe = $this->danfe('nfe_rtc_regime_normal.xml');
+
+        $this->assertSame('0/00', $danfe->cstDoItem(0));
+        $this->assertSame('0/102', $danfe->cstDoItem(1));
+        $this->assertMatchesRegularExpression('#^\[NCM \d+\] \[cClassTrib 000001\]$#', $danfe->rodapeDoItem(0));
+    }
+
+    /**
+     * ICMS cobrado anteriormente por ST (ICMS60) com IBS/CBS CST 000 imprime 0/60, não 000.
+     */
+    public function testItemComIcms60NaoImprimeOCstDoIbsCbs()
+    {
+        $xml = preg_replace(
+            '#<ICMS00><orig>0</orig><CST>00</CST>.*?</ICMS00>#',
+            '<ICMS60><orig>0</orig><CST>60</CST><vBCSTRet>8.00</vBCSTRet><pST>18.0000</pST>'
+                . '<vICMSSubstituto>0.50</vICMSSubstituto><vICMSSTRet>0.94</vICMSSTRet></ICMS60>',
+            file_get_contents($this->fixture('nfe_rtc_regime_normal.xml')),
+            1
+        );
+        $danfe = new class ($xml) extends DanfeRtc {
+            public function cstDoItem($i)
+            {
+                return $this->cstItem($this->det->item($i));
+            }
+        };
+
+        $this->assertSame('0/60', $danfe->cstDoItem(0));
+    }
+
     private function paisagem($nome)
     {
         return preg_replace('#<tpImp>\d</tpImp>#', '<tpImp>2</tpImp>', file_get_contents($this->fixture($nome)));
@@ -330,6 +366,16 @@ class DanfeRtcTest extends TestCase
             public function icms()
             {
                 return $this->camposIcmsOpcionais();
+            }
+
+            public function cstDoItem($i)
+            {
+                return $this->cstItem($this->det->item($i));
+            }
+
+            public function rodapeDoItem($i)
+            {
+                return $this->rodapeItem($this->det->item($i));
             }
         };
     }
