@@ -50,4 +50,30 @@ class DanfeTest extends TestCase
         $this->assertCount(1, $folhas);
         $this->assertSame(15, preg_match_all('/RTC TESTE CST/', $folhas[0]->getText()));
     }
+
+    /**
+     * A altura do quadro de dados adicionais era calculada só pelo infCpl, mas o quadro
+     * "Reservado ao Fisco" ao lado tem a mesma altura: um infAdFisco longo vazava do quadro.
+     */
+    public function test_altura_dos_dados_adicionais_cabe_o_texto_do_reservado_ao_fisco(): void
+    {
+        $infAdFisco = str_repeat('Base de calculo do ICMS reduzida conforme item 15 do anexo II do RICMS. ', 6);
+        $xml = str_replace(
+            '<infAdFisco>INFORMACAO AO FISCO DE EXEMPLO</infAdFisco>',
+            '<infAdFisco>' . $infAdFisco . '</infAdFisco>',
+            file_get_contents(TEST_FIXTURES . 'xml/nfe_rtc_completa.xml')
+        );
+        $danfe = new class ($xml) extends Danfe {
+            public function alturas(): array
+            {
+                return [$this->hdadosadic, $this->alturaReservadoAoFisco()];
+            }
+        };
+        $pdf = $danfe->render();
+        [$hdadosadic, $hfisco] = $danfe->alturas();
+
+        $this->assertIsString($pdf);
+        $this->assertGreaterThan(10, $hfisco);
+        $this->assertGreaterThanOrEqual($hfisco, $hdadosadic);
+    }
 }
