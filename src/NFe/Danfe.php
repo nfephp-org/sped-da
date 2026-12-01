@@ -518,10 +518,78 @@ class Danfe extends DaCommon
                 }
             }
         }
+        //o quadro "Reservado ao Fisco" tem a mesma altura do quadro de informações
+        //complementares, então a altura também precisa caber o texto dele
+        $hdadosadic = max($hdadosadic, $this->alturaReservadoAoFisco());
         if ($hdadosadic < 10) {
             $hdadosadic = 10;
         }
         return $hdadosadic;
+    }
+
+    /**
+     * Altura necessária para o texto impresso no quadro "Reservado ao Fisco"
+     * (contingência + infAdFisco), com a mesma fonte e largura usadas em dadosAdicionais.
+     *
+     * @return float
+     */
+    protected function alturaReservadoAoFisco()
+    {
+        $texto = $this->textoReservadoAoFisco();
+        if ($texto === '') {
+            return 0;
+        }
+        if ($this->orientacao === 'P') {
+            $w = $this->wPrint - $this->wAdic;
+        } else {
+            $w = $this->wPrint - $this->wAdic - $this->wCanhoto;
+        }
+        $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => ''];
+        $numlinhas = $this->pdf->getNumLines($texto, $w - 2, $aFont);
+        //o texto começa 2 mm abaixo do topo do quadro; +2 mm de folga na base
+        return ceil($numlinhas * $this->pdf->fontSize + 4);
+    }
+
+    /**
+     * Texto do quadro "Reservado ao Fisco": aviso de contingência (se houver) e infAdFisco.
+     *
+     * @return string
+     */
+    protected function textoReservadoAoFisco()
+    {
+        // 1 - Normal - emissão normal;
+        // 2 - Contingência FS - emissão em contingência com impressão do DANFE em Formulário de Segurança;
+        // 3 - Contingência SCAN - emissão em contingência no Sistema de Contingência do Ambiente Nacional;
+        // 4 - Contingência EPEC - emissão em contingência com envio da Evento
+        //     Prévia de Emissão em Contingência;
+        // 5 - Contingência FS-DA - emissão em contingência com impressão do DANFE em Formulário de
+        //     Segurança para Impressão de Documento Auxiliar de Documento Fiscal Eletrônico (FS-DA);
+        // 6 - Contingência SVC-AN
+        // 7 - Contingência SVC-RS
+        $xJust  = $this->getTagValue($this->ide, 'xJust', 'Justificativa: ');
+        $dhCont = $this->getTagValue($this->ide, 'dhCont', ' Entrada em contingência : ');
+        $texto  = '';
+        switch ($this->tpEmis) {
+            case 4:
+                $texto = "CONTINGÊNCIA EPEC\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 5:
+                $texto = "CONTINGÊNCIA FSDA\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 6:
+                $texto = "CONTINGÊNCIA SVC-AN\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 7:
+                $texto = "CONTINGÊNCIA SVC-RS\n" . $dhCont . "\n" . $xJust;
+                break;
+        }
+        $inf = $this->getTagValue($this->infNFe, 'infAdFisco', '');
+        if (!empty($texto)) {
+            $texto = $texto . "\n" . $inf;
+        } elseif (!empty($inf)) {
+            $texto = $inf;
+        }
+        return trim($texto);
     }
 
     /**
@@ -3857,41 +3925,9 @@ class Danfe extends DaCommon
         }
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => 'B'];
         $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'T', 'L', 1, '');
-        //inserir texto informando caso de contingência
-        // 1 - Normal - emissão normal;
-        // 2 - Contingência FS - emissão em contingência com impressão do DANFE em Formulário de Segurança;
-        // 3 - Contingência SCAN - emissão em contingência no Sistema de Contingência do Ambiente Nacional;
-        // 4 - Contingência EPEC - emissão em contingência com envio da Evento
-        //     Prévia de Emissão em Contingência;
-        // 5 - Contingência FS-DA - emissão em contingência com impressão do DANFE em Formulário de
-        //     Segurança para Impressão de Documento Auxiliar de Documento Fiscal Eletrônico (FS-DA);
-        // 6 - Contingência SVC-AN
-        // 7 - Contingência SVC-RS
-        $xJust  = $this->getTagValue($this->ide, 'xJust', 'Justificativa: ');
-        $dhCont = $this->getTagValue($this->ide, 'dhCont', ' Entrada em contingência : ');
-        $texto  = '';
-        switch ($this->tpEmis) {
-            case 4:
-                $texto = "CONTINGÊNCIA EPEC\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 5:
-                $texto = "CONTINGÊNCIA FSDA\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 6:
-                $texto = "CONTINGÊNCIA SVC-AN\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 7:
-                $texto = "CONTINGÊNCIA SVC-RS\n" . $dhCont . "\n" . $xJust;
-                break;
-        }
         $y     += 2;
         $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => ''];
-        $inf = $this->getTagValue($this->infNFe, 'infAdFisco', '');
-        if (!empty($texto)) {
-            $texto = $texto . "\n" . $inf;
-        } elseif (!empty($inf)) {
-            $texto = $inf;
-        }
+        $texto = $this->textoReservadoAoFisco();
         $this->pdf->textBox($x, $y, $w - 2, $h, $texto, $aFont, 'T', 'L', 0, '', false);
 
         return $y + $h;
