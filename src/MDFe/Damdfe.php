@@ -943,6 +943,8 @@ class Damdfe extends DaCommon
                 $texto = $item->getElementsByTagName('placa')->item(0)->nodeValue;
                 $this->pdf->textBox($x1, $altura, $x2, 8, $texto, $aFont, 'T', 'L', 0, '', false);
             }
+            // Fim da coluna de placas: o vale-pedágio e o seguro começam abaixo da última placa de reboque.
+            $alturaPlacas = $altura;
             $x1 += $x2;
             $this->pdf->textBox($x1, $y, $x2, $tamanho, '', $this->baseFont, 'T', 'L', 0);
             $texto = 'RNTRC';
@@ -962,15 +964,17 @@ class Damdfe extends DaCommon
                 /**
                  * @var \DOMElement $item
                  */
+                // Uma linha por reboque, como na coluna de placas: o RNTRC fica na linha da sua placa.
+                $altura += 4;
                 $DOMNodeList = $item->getElementsByTagName('RNTRC');
                 if ($DOMNodeList->length > 0) {
-                    $altura += 4;
                     $texto = $DOMNodeList->item(0)->nodeValue ?? '';
                     $this->pdf->textBox($x1, $altura, $x2, 10, $texto, $aFont, 'T', 'L', 0, '', false);
                 }
             }
             $x1 = $x;
-            $y = $altura;
+            // Sem RNTRC nos reboques a coluna RNTRC fica mais curta que a de placas: vale a maior.
+            $y = max($altura, $alturaPlacas);
             $x2 = round($maxW / 2, 0);
             $valesPedagios = 0;
             $temVales = false;
