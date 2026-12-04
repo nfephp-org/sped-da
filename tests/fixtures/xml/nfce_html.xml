@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dados sintéticos para testes de renderização; não é documento fiscal válido. -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+    <NFe>
+        <infNFe Id="NFe35261200000000000191650010000000011000000010" versao="4.00">
+            <ide><mod>65</mod><serie>1</serie><nNF>1</nNF><dhEmi>2026-12-04T10:00:00-03:00</dhEmi><tpImp>4</tpImp><tpEmis>1</tpEmis><tpAmb>2</tpAmb></ide>
+            <emit>
+                <CNPJ>00000000000191</CNPJ><xNome>EMITENTE DE TESTE</xNome><IE>123456789</IE>
+                <enderEmit><xLgr>Rua de Teste</xLgr><nro>100</nro><xCpl>Sala 1</xCpl><xBairro>Centro</xBairro><xMun>São Paulo</xMun><UF>SP</UF><CEP>01000000</CEP><fone>1100000000</fone></enderEmit>
+            </emit>
+            <dest><CPF>00000000000</CPF><xNome>CONSUMIDOR DE TESTE</xNome><enderDest><xLgr>Rua do Consumidor</xLgr><nro>20</nro><xBairro>Centro</xBairro><xMun>São Paulo</xMun><UF>SP</UF></enderDest></dest>
+            <entrega><xLgr>Rua de Entrega</xLgr><nro>30</nro><xCpl>Casa B</xCpl><xBairro>Centro</xBairro><xMun>São Paulo</xMun><UF>SP</UF></entrega>
+            <det nItem="1"><prod><cProd>ITEM-1</cProd><xProd>PRODUTO DE TESTE COM DESCRIÇÃO LONGA</xProd><uCom>KG</uCom><qCom>1.2500</qCom><vUnCom>10.1234</vUnCom><vProd>12.65</vProd><vDesc>0.65</vDesc></prod><infAdProd>Informação adicional do produto</infAdProd></det>
+            <total><ICMSTot><vProd>12.65</vProd><vFrete>2.00</vFrete><vSeg>1.00</vSeg><vOutro>0.50</vOutro><vDesc>0.65</vDesc><vNF>15.50</vNF><vTotTrib>3.10</vTotTrib></ICMSTot></total>
+            <pag><detPag><tPag>01</tPag><vPag>10.00</vPag></detPag><detPag><tPag>17</tPag><vPag>6.00</vPag></detPag><vTroco>0.50</vTroco></pag>
+            <infAdic><infAdFisco>Mensagem fiscal de teste</infAdFisco><infCpl>Tributos aproximados: federal R$ 1,50; estadual R$ 1,60; municipal R$ 0,00. Fonte: TESTE.</infCpl></infAdic>
+        </infNFe>
+        <infNFeSupl><qrCode><![CDATA[https://example.test/nfce/qrcode?p=35261200000000000191650010000000011000000010|2|2|1|TESTE]]></qrCode><urlChave>https://example.test/nfce/consulta</urlChave></infNFeSupl>
+    </NFe>
+    <protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><chNFe>35261200000000000191650010000000011000000010</chNFe><dhRecbto>2026-12-04T10:00:05-03:00</dhRecbto><nProt>135260000000001</nProt><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><xMsg>Mensagem da autorização</xMsg></infProt></protNFe>
+</nfeProc>

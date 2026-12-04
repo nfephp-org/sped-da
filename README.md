@@ -65,6 +65,13 @@ Só é impresso o que existe no XML (NT 2026.010, item 4.4): os totais condicion
 - Monofasia (CST 620): padrão, retenção e retido anteriormente, ad valorem (R$ e %) e ad rem (quantidade e R$ por unidade tributável).
 - O quadro "Tipo de regime de apuração do IBS e da CBS" fica reservado até a tag ser publicada.
 
+## DANFE NFC-e em HTML
+
+`NFePHP\DA\NFe\DanfceHtml` oferece renderização HTML opcional, reutilizando o XML e
+as configurações de `Danfce`. `Danfce::render()` permanece em PDF. Consulte o
+[uso e as limitações](docs/Danfce.md#renderização-em-html) e o
+[exemplo](examples/nfe/danfce_html.php).
+
 ## Contribuindo
 Este é um projeto totalmente *OpenSource*, para usa-lo e modifica-lo você não paga absolutamente nada. Porém para continuarmos a mante-lo é necessário qua alguma contribuição seja feita, seja auxiliando na codificação, na documentação ou na realização de testes e identificação de falhas e BUGs.
 
