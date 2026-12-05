@@ -303,6 +303,21 @@ class DanfeRtcTest extends TestCase
         $this->assertStringNotContainsString('351234500000023', $linhas[0]);
     }
 
+    /**
+     * vUnCom é 11v0-10: o valor unitário sai com as 4 casas da Danfe clássica, sem arredondar para 2.
+     */
+    public function testValorUnitarioComQuatroCasas()
+    {
+        $xml = str_replace(
+            '<vUnCom>10.0000000000</vUnCom>',
+            '<vUnCom>3.3333000000</vUnCom>',
+            file_get_contents($this->fixture('nfe_rtc_itens.xml'))
+        );
+        $texto = (new Parser())->parseContent((new DanfeRtc($xml))->render())->getText();
+
+        $this->assertStringContainsString('3,3333', $texto);
+    }
+
     private function paisagem($nome)
     {
         return preg_replace('#<tpImp>\d</tpImp>#', '<tpImp>2</tpImp>', file_get_contents($this->fixture($nome)));

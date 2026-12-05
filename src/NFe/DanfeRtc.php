@@ -452,7 +452,9 @@ class DanfeRtc extends Danfe
         $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un === '' ? '' : '[' . $un . ']', $aFont, 'T', 'C', 0, '');
 
         $xUnit = $xQtd + $cols[2];
-        $this->pdf->textBox($xUnit, $y, $cols[3], $lh, $this->textoNumero($prod, 'vUnCom'), $aFont, 'T', 'R', 0, '');
+        // vUnCom é 11v0-10: segue as casas da Danfe clássica (setVUnComCasasDec), não as 2 dos totais.
+        $vUnCom = $this->textoNumero($prod, 'vUnCom', $this->vUnComCasasDec);
+        $this->pdf->textBox($xUnit, $y, $cols[3], $lh, $vUnCom, $aFont, 'T', 'R', 0, '');
         $xTotal = $xUnit + $cols[3];
         $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFont, 'T', 'R', 0, '');
 
@@ -839,9 +841,10 @@ class DanfeRtc extends Danfe
     /**
      * @param \DOMNode|null $node
      * @param string $tag
+     * @param int $casas
      * @return string
      */
-    protected function textoNumero($node, $tag)
+    protected function textoNumero($node, $tag, $casas = 2)
     {
         if (empty($node)) {
             return '';
@@ -852,7 +855,7 @@ class DanfeRtc extends Danfe
             return '';
         }
 
-        return number_format((float) $campo->nodeValue, 2, ',', '.');
+        return number_format((float) $campo->nodeValue, $casas, ',', '.');
     }
 
     /**
