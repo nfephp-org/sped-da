@@ -785,18 +785,29 @@ class DanfeRtc extends Danfe
      */
     protected function cstItem($det)
     {
-        $ibscbs = $this->primeiroFilho($det->getElementsByTagName('imposto')->item(0), 'IBSCBS');
-        $cst = $this->getTagValue($ibscbs, 'CST');
-        if ($cst !== '') {
-            return $cst;
-        }
-        $icms = $det->getElementsByTagName('ICMS')->item(0);
-        $cst = $this->getTagValue($icms, 'CST');
-        if ($cst === '') {
-            $cst = $this->getTagValue($icms, 'CSOSN');
+        $imposto = $this->primeiroFilho($det, 'imposto');
+        $icms = $this->primeiroFilho($imposto, 'ICMS');
+        if ($icms === null) {
+            return '';
         }
 
-        return $cst;
+        $grupo = null;
+        foreach ($icms->childNodes as $filho) {
+            if ($filho instanceof \DOMElement && strpos($filho->localName, 'ICMS') === 0) {
+                $grupo = $filho;
+                break;
+            }
+        }
+        if ($grupo === null) {
+            return '';
+        }
+
+        $origem = $this->getTagValue($grupo, 'orig');
+        $cst = $this->getTagValue($grupo, 'CST');
+        if ($cst === '') {
+            $cst = $this->getTagValue($grupo, 'CSOSN');
+        }
+        return $cst === '' ? '' : $origem . $cst;
     }
 
     /**
