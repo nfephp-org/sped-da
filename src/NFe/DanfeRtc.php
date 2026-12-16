@@ -149,11 +149,13 @@ class DanfeRtc extends Danfe
     }
 
     /**
-     * @return bool
+     * Nada entre a grade e os dados adicionais: o ISSQN já foi impresso antes do transportador.
+     *
+     * @return float
      */
-    protected function temIssqn()
+    protected function alturaEntreItensEDadosAdicionais()
     {
-        return isset($this->ISSQNtot) && $this->getTagValue($this->ISSQNtot, 'vServ') > 0;
+        return 0;
     }
 
     /**
@@ -452,7 +454,9 @@ class DanfeRtc extends Danfe
         $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un === '' ? '' : '[' . $un . ']', $aFont, 'T', 'C', 0, '');
 
         $xUnit = $xQtd + $cols[2];
-        $this->pdf->textBox($xUnit, $y, $cols[3], $lh, $this->textoNumero($prod, 'vUnCom'), $aFont, 'T', 'R', 0, '');
+        // vUnCom é 11v0-10: segue as casas da Danfe clássica (setVUnComCasasDec), não as 2 dos totais.
+        $vUnCom = $this->textoNumero($prod, 'vUnCom', $this->vUnComCasasDec);
+        $this->pdf->textBox($xUnit, $y, $cols[3], $lh, $vUnCom, $aFont, 'T', 'R', 0, '');
         $xTotal = $xUnit + $cols[3];
         $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFont, 'T', 'R', 0, '');
 
@@ -780,23 +784,26 @@ class DanfeRtc extends Danfe
     }
 
     /**
+     * Coluna CST do item: origem e CST (ou CSOSN) do ICMS, como na Danfe clássica.
+     * A NT 2026.010 (item 4.3) não inclui o CST do IBS/CBS entre os campos do item;
+     * ele já está nos 3 primeiros dígitos do cClassTrib, impresso no rodapé do item.
+     *
      * @param \DOMElement $det
      * @return string
      */
     protected function cstItem($det)
     {
-        $ibscbs = $this->primeiroFilho($det->getElementsByTagName('imposto')->item(0), 'IBSCBS');
-        $cst = $this->getTagValue($ibscbs, 'CST');
-        if ($cst !== '') {
-            return $cst;
-        }
         $icms = $det->getElementsByTagName('ICMS')->item(0);
         $cst = $this->getTagValue($icms, 'CST');
         if ($cst === '') {
             $cst = $this->getTagValue($icms, 'CSOSN');
         }
+        if ($cst === '') {
+            return '';
+        }
+        $orig = $this->getTagValue($icms, 'orig');
 
-        return $cst;
+        return $orig === '' ? $cst : $orig . '/' . $cst;
     }
 
     /**
@@ -839,9 +846,10 @@ class DanfeRtc extends Danfe
     /**
      * @param \DOMNode|null $node
      * @param string $tag
+     * @param int $casas
      * @return string
      */
-    protected function textoNumero($node, $tag)
+    protected function textoNumero($node, $tag, $casas = 2)
     {
         if (empty($node)) {
             return '';
@@ -852,7 +860,7 @@ class DanfeRtc extends Danfe
             return '';
         }
 
-        return number_format((float) $campo->nodeValue, 2, ',', '.');
+        return number_format((float) $campo->nodeValue, $casas, ',', '.');
     }
 
     /**
