@@ -304,6 +304,21 @@ class DanfeRtcTest extends TestCase
     }
 
     /**
+     * vUnCom é 11v0-10: o valor unitário sai com as 4 casas da Danfe clássica, sem arredondar para 2.
+     */
+    public function testValorUnitarioComQuatroCasas()
+    {
+        $xml = str_replace(
+            '<vUnCom>10.0000000000</vUnCom>',
+            '<vUnCom>3.3333000000</vUnCom>',
+            file_get_contents($this->fixture('nfe_rtc_itens.xml'))
+        );
+        $texto = (new Parser())->parseContent((new DanfeRtc($xml))->render())->getText();
+
+        $this->assertStringContainsString('3,3333', $texto);
+    }
+
+    /**
      * A coluna CST do item é a do ICMS (origem/CST ou origem/CSOSN), como na Danfe clássica.
      * O CST do IBS/CBS não toma o lugar dela (NT 2026.010, item 4.3): ele já está no cClassTrib,
      * e o rodapé do item segue o modelo da NT, [NCM ...] [cClassTrib ...].
