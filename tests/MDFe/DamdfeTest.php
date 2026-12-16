@@ -67,20 +67,22 @@ class DamdfeTest extends TestCase
     }
 
     /**
-     * O responsável pelo seguro é obrigatório no modal rodoviário desde a lei 11.442/07
-     * e deve ser impresso nas duas formas previstas pelo schema
+     * O seguro traz o responsável (infResp/respSeg), mas o layout atual do DAMDFE não o imprime:
+     * esse quadro foi revertido em 16/09 (a19f0aea). O teste garante que um XML com responsável
+     * pelo seguro, emitente ou contratante, gera o PDF e imprime os dados do seguro
      */
     public function test_seguro_responsavel(): void
     {
         $damdfe = new Damdfe(file_get_contents(TEST_FIXTURES . 'xml/mdfe_seguro.xml'));
         $pdf = $damdfe->render();
+        $this->assertNotEmpty($pdf, 'O DAMDFE não foi gerado com o responsável pelo seguro informado');
         $this->assertTrue(
-            Utils::pdfContemTexto($pdf, 'Responsável pelo Seguro: Emitente do MDF-e'),
-            'O responsável pelo seguro não foi impresso para o emitente'
+            Utils::pdfContemTexto($pdf, 'SEGURADORA ALFA'),
+            'O nome da seguradora não foi impresso'
         );
         $this->assertTrue(
-            Utils::pdfContemTexto($pdf, 'Responsável pelo Seguro: Contratante'),
-            'O responsável pelo seguro não foi impresso para o contratante'
+            Utils::pdfContemTexto($pdf, 'SEGURADORA BETA'),
+            'O nome da seguradora não foi impresso'
         );
     }
 
@@ -105,50 +107,48 @@ class DamdfeTest extends TestCase
     }
 
     /**
-     * Os seguros são agrupados pelo responsável, que aparece uma única vez como título
-     * do bloco, e a lista é distribuída em dois pares de colunas
+     * No layout atual do DAMDFE cada seguro é impresso em duas linhas, a seguradora (CNPJ e nome)
+     * e o número da apólice, sem agrupar pelo responsável (o agrupamento foi revertido em 16/09,
+     * a19f0aea). Todos os seguros do XML devem sair, inclusive o que não traz infSeg nem nApol
      */
-    public function test_seguro_agrupado_por_responsavel(): void
+    public function test_seguro_dados_impressos(): void
     {
         $damdfe = new Damdfe(file_get_contents(TEST_FIXTURES . 'xml/mdfe_seguro.xml'));
         $pdf = $damdfe->render();
-        /* o fixture traz dois seguros do emitente e um do contratante: o título do
-           emitente sai uma vez só, e não uma vez por seguro */
-        $this->assertSame(
-            1,
-            substr_count(Utils::textoPdf($pdf), 'Responsável pelo Seguro: Emitente do MDF-e'),
-            'O responsável do grupo foi repetido a cada seguro'
-        );
+        /* o fixture traz três seguros: dois completos e um só com o responsável */
+        $texto = Utils::textoPdf($pdf);
         $this->assertTrue(
             Utils::pdfContemTexto($pdf, 'Seguradora'),
-            'O cabeçalho da coluna da seguradora não foi impresso'
+            'O título do quadro de seguro não foi impresso'
         );
-        $this->assertTrue(
-            Utils::pdfContemTexto($pdf, 'Número da Apólice'),
-            'O cabeçalho da coluna da apólice não foi impresso'
+        foreach (['SEGURADORA ALFA', 'SEGURADORA BETA', '2355523235325001', '2355523235325002'] as $dado) {
+            $this->assertStringContainsString($dado, $texto, "O dado do seguro {$dado} não foi impresso");
+        }
+        $this->assertSame(
+            3,
+            substr_count($texto, 'Número da apólice:'),
+            'Cada seguro deve imprimir a linha do número da apólice, mesmo sem nApol'
         );
     }
 
     /**
-     * O valor do Vale-Pedágio é obrigatório no schema e deve ser impresso formatado.
      * O segundo disp do fixture não traz o nCompra, que é opcional, para garantir que
-     * a ausência do campo não interrompe a impressão
+     * a ausência do campo não interrompe a impressão. Os demais dados do vale-pedágio
+     * devem sair. O valor (vValePed) não é conferido porque o layout atual não o imprime:
+     * a coluna "Valor R$" foi revertida em 16/09 (a19f0aea)
      */
-    public function test_vale_pedagio_valor(): void
+    public function test_vale_pedagio_sem_ncompra(): void
     {
         $damdfe = new Damdfe(file_get_contents(TEST_FIXTURES . 'xml/mdfe_vale_pedagio_valor.xml'));
         $pdf = $damdfe->render();
-        $this->assertTrue(
-            Utils::pdfContemTexto($pdf, 'Valor R$'),
-            'A coluna do valor do Vale-Pedágio não foi impressa'
-        );
-        $this->assertTrue(
-            Utils::pdfContemTexto($pdf, '150,75'),
-            'O valor do Vale-Pedágio não foi impresso'
-        );
-        $this->assertTrue(
-            Utils::pdfContemTexto($pdf, '1.234,50'),
-            'O valor do Vale-Pedágio não foi impresso com o separador de milhar'
+        $texto = Utils::textoPdf($pdf);
+        foreach (['Vale Pedágio', '05405941000129', '27563347000107', '9000000001'] as $dado) {
+            $this->assertStringContainsString($dado, $texto, "O dado do vale-pedágio {$dado} não foi impresso");
+        }
+        $this->assertSame(
+            2,
+            substr_count($texto, '05405941000129'),
+            'O responsável pelo pagamento deve sair nos dois vales, inclusive no que não tem nCompra'
         );
     }
 }
