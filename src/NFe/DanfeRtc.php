@@ -162,11 +162,13 @@ class DanfeRtc extends Danfe
     }
 
     /**
-     * @return bool
+     * Nada entre a grade e os dados adicionais: o ISSQN já foi impresso antes do transportador.
+     *
+     * @return float
      */
-    protected function temIssqn()
+    protected function alturaEntreItensEDadosAdicionais()
     {
-        return isset($this->ISSQNtot) && $this->getTagValue($this->ISSQNtot, 'vServ') > 0;
+        return 0;
     }
 
     /**
@@ -798,23 +800,26 @@ class DanfeRtc extends Danfe
     }
 
     /**
+     * Coluna CST do item: origem e CST (ou CSOSN) do ICMS, como na Danfe clássica.
+     * A NT 2026.010 (item 4.3) não inclui o CST do IBS/CBS entre os campos do item;
+     * ele já está nos 3 primeiros dígitos do cClassTrib, impresso no rodapé do item.
+     *
      * @param \DOMElement $det
      * @return string
      */
     protected function cstItem($det)
     {
-        $ibscbs = $this->primeiroFilho($det->getElementsByTagName('imposto')->item(0), 'IBSCBS');
-        $cst = $this->getTagValue($ibscbs, 'CST');
-        if ($cst !== '') {
-            return $cst;
-        }
         $icms = $det->getElementsByTagName('ICMS')->item(0);
         $cst = $this->getTagValue($icms, 'CST');
         if ($cst === '') {
             $cst = $this->getTagValue($icms, 'CSOSN');
         }
+        if ($cst === '') {
+            return '';
+        }
+        $orig = $this->getTagValue($icms, 'orig');
 
-        return $cst;
+        return $orig === '' ? $cst : $orig . '/' . $cst;
     }
 
     /**
