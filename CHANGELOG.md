@@ -14,7 +14,7 @@ Todas as atualizações a partir de 30/05/206 devem observar os principios [Mant
 - Nothing
 
 ### Fixed
-- Nothing
+- `Danfe`: a altura do quadro de dados adicionais passa a considerar o texto do "Reservado ao Fisco" (infAdFisco e aviso de contingência), que vazava do quadro quando era maior que as informações complementares.
 
 ### Removed
 - Nothing
