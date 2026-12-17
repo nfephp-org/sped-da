@@ -136,7 +136,7 @@ class DanfeRtcTest extends TestCase
     public function testGradeComRotuloEPontilhadoSemOQueNaoExiste()
     {
         $normal = $this->texto('nfe_rtc_regime_normal.xml');
-        $this->assertMatchesRegularExpression('/CST\.{2,}000/', $normal);
+        $this->assertMatchesRegularExpression('/CST\.{2,}0\/00/', $normal);
         $this->assertMatchesRegularExpression('/CFOP\.{2,}5102/', $normal);
         $this->assertMatchesRegularExpression('/ICMS\.{2,}20,00%\/CBS\.{2,}0,90%/', $normal);
 
