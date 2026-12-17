@@ -19,13 +19,13 @@ jobs:
 
         steps:
             - name: Setup PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@2.40.0
               with:
                   php-version: ${{ matrix.php-version }}
                   extensions: mbstring, intl, mysql, zlib, dom, openssl, soap, json, simplexml, libxml
 
             - name: checkout
-              uses: actions/checkout@v2
+              uses: actions/checkout@v4
 
             - name: Composer Install
               run: |
