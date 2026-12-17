@@ -7,13 +7,14 @@ Todas as atualizações a partir de 30/05/206 devem observar os principios [Mant
 ## 0.3.0-dev - 
 
 ### Added
+- `DanfeRtc`: DANFE retrato no leiaute da NT 2026.010 (IBS, CBS e IS), com campos condicionados, monofasia e grade de itens do modelo.
 - Geração local do DANFSe v2.0 nacional conforme NT 008, com QR Code, blocos de identificação, tributação, totalizadores, informações complementares, marcas d'água de cancelamento/substituição e canhoto opcional.
 
 ### Deprecated
 - Nothing
 
 ### Fixed
-- Nothing
+- `Danfe`: a altura do quadro de dados adicionais passa a considerar o texto do "Reservado ao Fisco" (infAdFisco e aviso de contingência), que vazava do quadro quando era maior que as informações complementares.
 
 ### Removed
 - Nothing

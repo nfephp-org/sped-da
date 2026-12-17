@@ -166,6 +166,17 @@ class Danfe extends DaCommon
      * @var integer
      */
     protected $qtdeItensProc;
+    /**
+     * Diferença, em mm, entre a altura que a folha 1 tem de fato para os itens e a estimada
+     * com alturas fixas por quadro. Medida na primeira montagem (monta).
+     *
+     * @var float
+     */
+    protected $ajusteFolha1 = 0.0;
+    /**
+     * @var float|null
+     */
+    protected $folgaFolha1;
     /*
      * NF-e processada
      *
@@ -507,6 +518,9 @@ class Danfe extends DaCommon
                 }
             }
         }
+        //o quadro "Reservado ao Fisco" tem a mesma altura do quadro de informações
+        //complementares, então a altura também precisa caber o texto dele
+        $hdadosadic = max($hdadosadic, $this->alturaReservadoAoFisco());
         if ($hdadosadic < 10) {
             $hdadosadic = 10;
         }
@@ -514,15 +528,153 @@ class Danfe extends DaCommon
     }
 
     /**
+     * Altura necessária para o texto impresso no quadro "Reservado ao Fisco"
+     * (contingência + infAdFisco), com a mesma fonte e largura usadas em dadosAdicionais.
+     *
+     * @return float
+     */
+    protected function alturaReservadoAoFisco()
+    {
+        $texto = $this->textoReservadoAoFisco();
+        if ($texto === '') {
+            return 0;
+        }
+        if ($this->orientacao === 'P') {
+            $w = $this->wPrint - $this->wAdic;
+        } else {
+            $w = $this->wPrint - $this->wAdic - $this->wCanhoto;
+        }
+        $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => ''];
+        $numlinhas = $this->pdf->getNumLines($texto, $w - 2, $aFont);
+        //o texto começa 2 mm abaixo do topo do quadro; +2 mm de folga na base
+        return ceil($numlinhas * $this->pdf->fontSize + 4);
+    }
+
+    /**
+     * Texto do quadro "Reservado ao Fisco": aviso de contingência (se houver) e infAdFisco.
+     *
+     * @return string
+     */
+    protected function textoReservadoAoFisco()
+    {
+        // 1 - Normal - emissão normal;
+        // 2 - Contingência FS - emissão em contingência com impressão do DANFE em Formulário de Segurança;
+        // 3 - Contingência SCAN - emissão em contingência no Sistema de Contingência do Ambiente Nacional;
+        // 4 - Contingência EPEC - emissão em contingência com envio da Evento
+        //     Prévia de Emissão em Contingência;
+        // 5 - Contingência FS-DA - emissão em contingência com impressão do DANFE em Formulário de
+        //     Segurança para Impressão de Documento Auxiliar de Documento Fiscal Eletrônico (FS-DA);
+        // 6 - Contingência SVC-AN
+        // 7 - Contingência SVC-RS
+        $xJust  = $this->getTagValue($this->ide, 'xJust', 'Justificativa: ');
+        $dhCont = $this->getTagValue($this->ide, 'dhCont', ' Entrada em contingência : ');
+        $texto  = '';
+        switch ($this->tpEmis) {
+            case 4:
+                $texto = "CONTINGÊNCIA EPEC\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 5:
+                $texto = "CONTINGÊNCIA FSDA\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 6:
+                $texto = "CONTINGÊNCIA SVC-AN\n" . $dhCont . "\n" . $xJust;
+                break;
+            case 7:
+                $texto = "CONTINGÊNCIA SVC-RS\n" . $dhCont . "\n" . $xJust;
+                break;
+        }
+        $inf = $this->getTagValue($this->infNFe, 'infAdFisco', '');
+        if (!empty($texto)) {
+            $texto = $texto . "\n" . $inf;
+        } elseif (!empty($inf)) {
+            $texto = $inf;
+        }
+        return trim($texto);
+    }
+
+    /**
+     * Pdf onde o DANFE é desenhado; subclasses podem trocar o acabamento.
+     *
+     * @return Pdf
+     */
+    protected function novoPdf()
+    {
+        return new Pdf($this->orientacao, 'mm', $this->papel);
+    }
+
+    /**
      * monta
+     * A altura livre da folha 1 é estimada com alturas fixas por quadro, que não batem com o
+     * que é desenhado (ex.: mais de 7 duplicatas reservam 12 mm por grupo de 7 e imprimem uma
+     * linha de aviso). A primeira montagem mede onde a grade de itens começa; se a estimativa
+     * errou, monta de novo com a altura real, para a contagem de folhas e a grade da folha 1
+     * usarem o espaço que existe até os dados adicionais.
+     *
+     * @param string $logo
+     * @return void
+     */
+    protected function monta($logo = '')
+    {
+        $this->ajusteFolha1 = 0.0;
+        $this->folgaFolha1 = null;
+        $this->qtdeItensProc = 0;
+        $this->montaFolhas($logo);
+        if ($this->folgaFolha1 !== null && abs($this->folgaFolha1) >= 0.1) {
+            $this->ajusteFolha1 = $this->folgaFolha1;
+            $this->qtdeItensProc = 0;
+            $this->montaFolhas($logo);
+        }
+    }
+
+    /**
+     * Registra, na folha 1, quanto a grade de itens pode crescer (ou encolher) além de $hmax:
+     * os dados adicionais ficam presos ao pé da folha (dadosAdicionais) e a grade ocupa o
+     * título, 3 mm, mais a caixa de $hmax + 1. O que a folha desenha entre a grade e os dados
+     * adicionais (alturaEntreItensEDadosAdicionais) sai do espaço da grade.
+     *
+     * @param float $y
+     * @param float $hmax
+     * @param int|string $pag
+     * @return void
+     */
+    protected function medirFolha1($y, $hmax, $pag)
+    {
+        if ((int) $pag === 1) {
+            $yDadosAdicionais = $this->maxH - (7 + $this->hdadosadic);
+            $this->folgaFolha1 = ($yDadosAdicionais - 4 - $y) - $hmax
+                - $this->alturaEntreItensEDadosAdicionais();
+        }
+    }
+
+    /**
+     * Altura, em mm, do quadro do ISSQN, que a Danfe desenha entre a grade de itens e os dados
+     * adicionais: 4 mm abaixo da grade, com título de 3 mm e linha de 7 mm (montaFolhas e issqn).
+     *
+     * @return float
+     */
+    protected function alturaEntreItensEDadosAdicionais()
+    {
+        return $this->temIssqn() ? 14 : 0;
+    }
+
+    /**
+     * @return bool
+     */
+    protected function temIssqn()
+    {
+        return isset($this->ISSQNtot) && $this->getTagValue($this->ISSQNtot, 'vServ') > 0;
+    }
+
+    /**
      * Monta a DANFE conforme as informações fornecidas para a classe durante sua
      * construção. Constroi DANFEs com até 3 páginas podendo conter até 56 itens.
      * A definição de margens e posições iniciais para a impressão são estabelecidas
      * pelo conteúdo da funçao e podem ser modificados.
      *
-     * @return string O ID da NFe de 44 caracteres extraído do arquivo XML
+     * @param string $logo
+     * @return void
      */
-    protected function monta(
+    protected function montaFolhas(
         $logo = ''
     ) {
         $this->pdf       = '';
@@ -537,7 +689,7 @@ class Danfe extends DaCommon
             }
         }
         //instancia a classe pdf
-        $this->pdf = new Pdf($this->orientacao, 'mm', $this->papel);
+        $this->pdf = $this->novoPdf();
         //margens do PDF, em milímetros. Obs.: a margem direita é sempre igual à
         //margem esquerda. A margem inferior *não* existe na FPDF, é definida aqui
         //apenas para controle se necessário ser maior do que a margem superior
@@ -586,7 +738,8 @@ class Danfe extends DaCommon
         $qtdPag    = 0;
         if (isset($this->dup) && $this->dup->length > 0) {
             $qtdPag = $this->dup->length;
-        } elseif (isset($this->detPag) && $this->detPag->length > 0) {
+        } elseif ($this->exibirTextoFatura && isset($this->detPag) && $this->detPag->length > 0) {
+            // as formas de pagamento só ocupam espaço quando são impressas (exibirTextoFatura)
             $qtdPag = $this->detPag->length;
         }
         if (($qtdPag > 0) && ($qtdPag <= 7)) {
@@ -646,7 +799,8 @@ class Danfe extends DaCommon
             + $this->hdadosadic
             + $hfooter
             + $hCabecItens
-            + $this->sizeExtraTextoFatura();
+            + $this->sizeExtraTextoFatura()
+            - $this->ajusteFolha1;
 
         //alturas disponiveis para os dados
         $hDispo1 = $this->hPrint - $hOCUPADA;
@@ -3014,6 +3168,7 @@ class Danfe extends DaCommon
      */
     protected function itens($x, $y, &$nInicio, $hmax, $pag = 0, $totpag = 0, $hCabecItens = 7)
     {
+        $this->medirFolha1($y, $hmax, $pag);
         $oldX = $x;
         $oldY = $y;
         $totItens = $this->det->length;
@@ -3791,41 +3946,9 @@ class Danfe extends DaCommon
         }
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => 'B'];
         $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'T', 'L', 1, '');
-        //inserir texto informando caso de contingência
-        // 1 - Normal - emissão normal;
-        // 2 - Contingência FS - emissão em contingência com impressão do DANFE em Formulário de Segurança;
-        // 3 - Contingência SCAN - emissão em contingência no Sistema de Contingência do Ambiente Nacional;
-        // 4 - Contingência EPEC - emissão em contingência com envio da Evento
-        //     Prévia de Emissão em Contingência;
-        // 5 - Contingência FS-DA - emissão em contingência com impressão do DANFE em Formulário de
-        //     Segurança para Impressão de Documento Auxiliar de Documento Fiscal Eletrônico (FS-DA);
-        // 6 - Contingência SVC-AN
-        // 7 - Contingência SVC-RS
-        $xJust  = $this->getTagValue($this->ide, 'xJust', 'Justificativa: ');
-        $dhCont = $this->getTagValue($this->ide, 'dhCont', ' Entrada em contingência : ');
-        $texto  = '';
-        switch ($this->tpEmis) {
-            case 4:
-                $texto = "CONTINGÊNCIA EPEC\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 5:
-                $texto = "CONTINGÊNCIA FSDA\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 6:
-                $texto = "CONTINGÊNCIA SVC-AN\n" . $dhCont . "\n" . $xJust;
-                break;
-            case 7:
-                $texto = "CONTINGÊNCIA SVC-RS\n" . $dhCont . "\n" . $xJust;
-                break;
-        }
         $y     += 2;
         $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => ''];
-        $inf = $this->getTagValue($this->infNFe, 'infAdFisco', '');
-        if (!empty($texto)) {
-            $texto = $texto . "\n" . $inf;
-        } elseif (!empty($inf)) {
-            $texto = $inf;
-        }
+        $texto = $this->textoReservadoAoFisco();
         $this->pdf->textBox($x, $y, $w - 2, $h, $texto, $aFont, 'T', 'L', 0, '', false);
 
         return $y + $h;
