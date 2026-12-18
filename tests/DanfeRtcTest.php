@@ -408,6 +408,15 @@ class DanfeRtcTest extends TestCase
 
         $this->assertSame(1, $count);
 
+        $xml = preg_replace(
+            '#<gIBS>.*?</gIBS><gCBS>.*?</gCBS>#s',
+            '',
+            $xml,
+            1,
+            $count
+        );
+        $this->assertSame(1, $count);
+
         // Adiciona os totais específicos do Simples Nacional.
         $xml = str_replace(
             '</IBSCBSTot>',
@@ -425,16 +434,68 @@ class DanfeRtcTest extends TestCase
         $danfe = $this->danfeFromXml($xml);
 
         $this->assertSame([
-            'aliquotas' => ['CBS 0,90% / IBS 0,10%'],
-            'valores' => ['CBS 0,18 / IBS 0,02'],
+            'aliquotas' => ['CBS (SN) 0,90%', 'IBS (SN) 0,10%'],
+            'valores' => ['CBS (SN) 0,18 / IBS (SN) 0,02'],
         ], array_intersect_key(
             $danfe->tributos(0),
             array_flip(['aliquotas', 'valores'])
         ));
 
         $this->assertSame([
-            ['VALOR DA CBS', '0,18'],
-            ['VALOR DO IBS', '0,02'],
+            ['VALOR DA CBS SN', '0,18'],
+            ['VALOR DO IBS SN', '0,02'],
+            ['VALOR DO IMPOSTO SELETIVO', ''],
+        ], $danfe->totaisIbsCbs());
+    }
+
+    /**
+     * Regular e Simples Nacional: testa os valores e alíquotas do gIBSCBS e gTribSN
+     * e os totais
+     */
+    public function testTributosRegularESimplesNacionalCoexistem()
+    {
+        $xml = file_get_contents($this->fixture('nfe_rtc_itens.xml'));
+
+        // Mantém o gIBSCBS do primeiro item e acrescenta o gTribSN logo depois.
+        $xml = preg_replace(
+            '#(<gIBSCBS>.*?</gIBSCBS>)#',
+            '$1<gTribSN>'
+                . '<gIBSSN><pIBSSN>0.1000</pIBSSN><vIBSSN>0.02</vIBSSN></gIBSSN>'
+                . '<gCBSSN><pCBSSN>0.9000</pCBSSN><vCBSSN>0.18</vCBSSN></gCBSSN>'
+            . '</gTribSN>',
+            $xml,
+            1,
+            $count
+        );
+        $this->assertSame(1, $count);
+
+        // Acrescenta o gTribSN nos totais, mantendo gIBS e gCBS.
+        $xml = str_replace(
+            '</IBSCBSTot>',
+            '<gTribSN><vIBSSN>0.02</vIBSSN><vCBSSN>0.18</vCBSSN></gTribSN></IBSCBSTot>',
+            $xml,
+            $count
+        );
+        $this->assertSame(1, $count);
+
+        $danfe = $this->danfeFromXml($xml);
+
+        $tributos = $danfe->tributos(0);
+        $this->assertSame(
+            ['CBS 0,90% / IBS UF 0,10%', 'IBS MUN 0,00%', 'CBS (SN) 0,90%', 'IBS (SN) 0,10%'],
+            $tributos['aliquotas']
+        );
+        $this->assertSame(
+            ['CBS 0,09 / IBS UF 0,01', 'IBS MUN 0,00', 'CBS (SN) 0,18 / IBS (SN) 0,02'],
+            $tributos['valores']
+        );
+
+        $this->assertSame([
+            ['VALOR DA CBS', '0,81'],
+            ['VALOR DO IBS UF', '0,09'],
+            ['VALOR DO IBS MUNICÍPIO', '0,00'],
+            ['VALOR DA CBS SN', '0,18'],
+            ['VALOR DO IBS SN', '0,02'],
             ['VALOR DO IMPOSTO SELETIVO', ''],
         ], $danfe->totaisIbsCbs());
     }
