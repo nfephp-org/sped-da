@@ -379,4 +379,79 @@ class DanfeRtcTest extends TestCase
             }
         };
     }
+
+    /**
+     * Simples Nacional: os valores e alíquotas do gTribSN são impressos no item
+     * e os totais aparecem nos quadros de IBS e CBS.
+     */
+    public function testTributosSimplesNacionalNoItemENosTotais()
+    {
+        $xml = file_get_contents($this->fixture('nfe_rtc_itens.xml'));
+
+        // Substitui o gIBSCBS do primeiro item pelo grupo específico do Simples Nacional.
+        $xml = preg_replace(
+            '#<gIBSCBS>.*?</gIBSCBS>#',
+            '<gTribSN>'
+                . '<gIBSSN>'
+                    . '<pIBSSN>0.1000</pIBSSN>'
+                    . '<vIBSSN>0.02</vIBSSN>'
+                . '</gIBSSN>'
+                . '<gCBSSN>'
+                    . '<pCBSSN>0.9000</pCBSSN>'
+                    . '<vCBSSN>0.18</vCBSSN>'
+                . '</gCBSSN>'
+            . '</gTribSN>',
+            $xml,
+            1,
+            $count
+        );
+
+        $this->assertSame(1, $count);
+
+        // Adiciona os totais específicos do Simples Nacional.
+        $xml = str_replace(
+            '</IBSCBSTot>',
+            '<gTribSN>'
+                . '<vIBSSN>0.02</vIBSSN>'
+                . '<vCBSSN>0.18</vCBSSN>'
+            . '</gTribSN>'
+            . '</IBSCBSTot>',
+            $xml,
+            $count
+        );
+
+        $this->assertSame(1, $count);
+
+        $danfe = $this->danfeFromXml($xml);
+
+        $this->assertSame([
+            'aliquotas' => ['CBS 0,90% / IBS 0,10%'],
+            'valores' => ['CBS 0,18 / IBS 0,02'],
+        ], array_intersect_key(
+            $danfe->tributos(0),
+            array_flip(['aliquotas', 'valores'])
+        ));
+
+        $this->assertSame([
+            ['VALOR DA CBS', '0,18'],
+            ['VALOR DO IBS', '0,02'],
+            ['VALOR DO IMPOSTO SELETIVO', ''],
+        ], $danfe->totaisIbsCbs());
+    }
+
+    private function danfeFromXml($xml)
+    {
+        return new class ($xml) extends DanfeRtc {
+            public function tributos($i)
+            {
+                $this->render();
+                return $this->tributosItem($this->det->item($i));
+            }
+
+            public function totaisIbsCbs()
+            {
+                return $this->camposTotaisIbsCbs();
+            }
+        };
+    }
 }
