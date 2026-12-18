@@ -95,28 +95,9 @@ class DanfeRtc extends Danfe
             $y = $this->linhaTotais($x, $y, $w, $linha);
         }
 
-        $ibs = $this->dom->getElementsByTagName('IBSCBSTot')->item(0);
-        $isTot = $this->dom->getElementsByTagName('ISTot')->item(0);
-
-        $tribSn = $this->primeiroFilho($ibs, 'gTribSN');
-
         $y = $this->tituloBloco($x, $y, $w, 'TOTAL DO IBS / CBS / IS');
-        if ($tribSn) {
-            // Simples Nacional / regime híbrido
-            $y = $this->linhaTotais($x, $y, $w, [
-                ['VALOR DA CBS', $this->textoNumero($tribSn, 'vCBSSN')],
-                ['VALOR DO IBS', $this->textoNumero($tribSn, 'vIBSSN')],
-                ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')],
-            ]);
-        } else {
-            // Regime regular
-            $y = $this->linhaTotais($x, $y, $w, [
-                ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS')],
-                ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF')],
-                ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun')],
-                ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')],
-            ]);
-        }
+        $y = $this->linhaTotais($x, $y, $w, $this->camposTotaisIbsCbs());
+
         $mono = $this->camposMonoOpcionais();
         if (!empty($mono)) {
             $y = $this->linhaTotais($x, $y, $w, $mono);
@@ -946,5 +927,37 @@ class DanfeRtc extends Danfe
         }
 
         return $this->wPrint - $this->wCanhoto;
+    }
+
+    /**
+     * Campos do bloco IBS/CBS/IS.
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    protected function camposTotaisIbsCbs()
+    {
+        if (empty($this->dom)) {
+            return [];
+        }
+
+        $ibs = $this->dom->getElementsByTagName('IBSCBSTot')->item(0);
+        $isTot = $this->dom->getElementsByTagName('ISTot')->item(0);
+
+        $tribSn = $this->primeiroFilho($ibs, 'gTribSN');
+
+        if ($tribSn) {
+            return [
+                ['VALOR DA CBS', $this->textoNumero($tribSn, 'vCBSSN')],
+                ['VALOR DO IBS', $this->textoNumero($tribSn, 'vIBSSN')],
+                ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')],
+            ];
+        }
+
+        return [
+            ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS')],
+            ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF')],
+            ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun')],
+            ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')],
+        ];
     }
 }
