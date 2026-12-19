@@ -95,15 +95,9 @@ class DanfeRtc extends Danfe
             $y = $this->linhaTotais($x, $y, $w, $linha);
         }
 
-        $ibs = $this->dom->getElementsByTagName('IBSCBSTot')->item(0);
-        $isTot = $this->dom->getElementsByTagName('ISTot')->item(0);
         $y = $this->tituloBloco($x, $y, $w, 'TOTAL DO IBS / CBS / IS');
-        $y = $this->linhaTotais($x, $y, $w, [
-            ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS')],
-            ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF')],
-            ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun')],
-            ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')],
-        ]);
+        $y = $this->linhaTotais($x, $y, $w, $this->camposTotaisIbsCbs());
+
         $mono = $this->camposMonoOpcionais();
         if (!empty($mono)) {
             $y = $this->linhaTotais($x, $y, $w, $mono);
@@ -569,6 +563,11 @@ class DanfeRtc extends Danfe
         $gIbsMun = $this->primeiroFilho($gIbsCbs, 'gIBSMun');
         $gCbs = $this->primeiroFilho($gIbsCbs, 'gCBS');
 
+        $gTribSn = $this->primeiroFilho($ibscbs, 'gTribSN');
+
+        $gIbsSn = $this->primeiroFilho($gTribSn, 'gIBSSN');
+        $gCbsSn = $this->primeiroFilho($gTribSn, 'gCBSSN');
+
         $bases = [
             ['ICMS', $this->textoNumero($icms, 'vBC')],
             ['IBS/CBS', $this->textoNumero($gIbsCbs, 'vBC')],
@@ -582,6 +581,8 @@ class DanfeRtc extends Danfe
             ['IPI', $this->textoPercentual($ipi, 'pIPI')],
             ['IBS MUN', $this->textoPercentual($gIbsMun, 'pIBSMun')],
             ['IS', $this->textoPercentual($is, 'pIS')],
+            ['CBS (SN)', $this->textoPercentual($gCbsSn, 'pCBSSN')],
+            ['IBS (SN)', $this->textoPercentual($gIbsSn, 'pIBSSN')],
         ];
         $valores = [
             ['ICMS', $this->textoNumero($icms, 'vICMS')],
@@ -590,6 +591,8 @@ class DanfeRtc extends Danfe
             ['IPI', $this->textoNumero($ipi, 'vIPI')],
             ['IBS MUN', $this->textoNumero($gIbsMun, 'vIBSMun')],
             ['IS', $this->textoNumero($is, 'vIS')],
+            ['CBS (SN)', $this->textoNumero($gCbsSn, 'vCBSSN')],
+            ['IBS (SN)', $this->textoNumero($gIbsSn, 'vIBSSN')],
         ];
         $linhas = ['bases' => [], 'aliquotas' => [], 'valores' => []];
         $prod = $det->getElementsByTagName('prod')->item(0);
@@ -931,5 +934,38 @@ class DanfeRtc extends Danfe
         }
 
         return $this->wPrint - $this->wCanhoto;
+    }
+
+    /**
+     * Campos do bloco IBS/CBS/IS.
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    protected function camposTotaisIbsCbs()
+    {
+        if (empty($this->dom)) {
+            return [];
+        }
+
+        $ibs = $this->dom->getElementsByTagName('IBSCBSTot')->item(0);
+        $isTot = $this->dom->getElementsByTagName('ISTot')->item(0);
+        $tribSn = $this->primeiroFilho($ibs, 'gTribSN');
+
+        $campos = [];
+
+        if (!$tribSn || $this->primeiroFilho($ibs, 'gIBS') || $this->primeiroFilho($ibs, 'gCBS')) {
+            $campos[] = ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS')];
+            $campos[] = ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF')];
+            $campos[] = ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun')];
+        }
+
+        if ($tribSn) {
+            $campos[] = ['VALOR DA CBS SN', $this->textoNumero($tribSn, 'vCBSSN')];
+            $campos[] = ['VALOR DO IBS SN', $this->textoNumero($tribSn, 'vIBSSN')];
+        }
+
+        $campos[] = ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS')];
+
+        return $campos;
     }
 }
