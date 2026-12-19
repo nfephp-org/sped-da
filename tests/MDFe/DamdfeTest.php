@@ -151,4 +151,34 @@ class DamdfeTest extends TestCase
             'O responsável pelo pagamento deve sair nos dois vales, inclusive no que não tem nCompra'
         );
     }
+    /**
+     * Issue #721: na v1.2.0 o modal aquaviário deixou de imprimir o Peso Total,
+     * porque o texto e o valor de qCarga só eram escritos para os modais
+     * rodoviário, aéreo e ferroviário. O quadro deve sair em todos os modais
+     */
+    public function test_aquaviario_imprime_peso_total(): void
+    {
+        $xml = file_get_contents(TEST_FIXTURES . 'xml/mdfe_aquaviario.xml');
+        foreach (['P', 'L'] as $orientacao) {
+            $damdfe = new Damdfe($xml, $orientacao);
+            $pdf = $damdfe->render();
+            $this->assertNotEmpty($pdf, 'O DAMDFE aquaviário não foi gerado');
+            $texto = Utils::textoPdf($pdf);
+            $this->assertStringContainsString(
+                'Modal Aquaviário de Carga',
+                $texto,
+                'O fixture não foi impresso como modal aquaviário'
+            );
+            $this->assertStringContainsString(
+                'Peso Total (Kg)',
+                $texto,
+                "O Peso Total não foi impresso no modal aquaviário ({$orientacao})"
+            );
+            $this->assertStringContainsString(
+                '12.345,6789',
+                $texto,
+                "O valor de qCarga não foi impresso no modal aquaviário ({$orientacao})"
+            );
+        }
+    }
 }

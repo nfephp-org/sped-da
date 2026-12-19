@@ -821,21 +821,16 @@ class Damdfe extends DaCommon
         $x1 += $x2;
         $this->pdf->textBox($x1, $y, $x2, 10, '', $this->baseFont, 'T', 'L', 0, '', 0, 0, 0, 1);
 
-        if ($this->rodo
-            || $this->aereo
-            || $this->ferrov
-        ) {
-            if ($this->cUnid == 01) {
-                $texto = 'Peso Total (Kg)';
-            } else {
-                $texto = 'Peso Total (Ton)';
-            }
-            $aFont = array('font' => $this->fontePadrao, 'size' => 8, 'style' => '');
-            $this->pdf->textBox($x1, $y, $x2, 8, $texto, $aFont, 'T', 'L', 0, '', false);
-            $texto = number_format($this->qCarga, 4, ',', '.');
-            $aFont = array('font' => $this->fontePadrao, 'size' => 9, 'style' => 'B');
-            $this->pdf->textBox($x1, $y + 4, $x2, 4, $texto, $aFont, 'T', 'L', 0, '', false);
+        if ($this->cUnid == 01) {
+            $texto = 'Peso Total (Kg)';
+        } else {
+            $texto = 'Peso Total (Ton)';
         }
+        $aFont = array('font' => $this->fontePadrao, 'size' => 8, 'style' => '');
+        $this->pdf->textBox($x1, $y, $x2, 8, $texto, $aFont, 'T', 'L', 0, '', false);
+        $texto = number_format($this->qCarga, 4, ',', '.');
+        $aFont = array('font' => $this->fontePadrao, 'size' => 9, 'style' => 'B');
+        $this->pdf->textBox($x1, $y + 4, $x2, 4, $texto, $aFont, 'T', 'L', 0, '', false);
         $this->pdf->setFillColor(255, 255, 255);
 
         // codigo de barras da chave
@@ -1084,10 +1079,12 @@ class Damdfe extends DaCommon
         $y += 10;
         $x1 = round($maxW / 2, 0) + 7;
         $x2 = ($maxW / 6);
-        $this->quantidadeChavesLayout = 30 - $this->condutor->length;
+        // nos modais não rodoviários não há condutor, e $this->condutor fica nulo
+        $qtdCondutores = empty($this->condutor) ? 0 : $this->condutor->length;
+        $this->quantidadeChavesLayout = 30 - $qtdCondutores;
         if ($this->orientacao == 'L') {
             $x1 = 149;
-            $this->quantidadeChavesLayout = 13 - $this->condutor->length;
+            $this->quantidadeChavesLayout = 13 - $qtdCondutores;
         }
 
         if ($this->exibirDocumentosVinculados) {
