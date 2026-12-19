@@ -2,14 +2,11 @@
 
 Classes para geração dos documentos auxiliares usados pelos padrões Sped
 
-> NOTA: Este repositório contêm as classes "LEGADAS", para criação dos PDF's do projeto original NFePHP.
-> Porém essas classes foram ajustadas e alguns recursos estarão ausentes ou pelo menos diferentes das suas contrapartes originais.
-
-> Serão retiradas das classes todas os recursos considerados como não "pertencentes" ao escopo das mesmas e não serão mais aceitas inclusões de métodos referentes a particuliaridades de qualquer sistema.
-> Deve se ter mente que esses documentos auxiliares (Danfe, Dacte e Damdfe) tem como ÚNICO proposito acompanhar a marcadoria durante o seu transporte. E não tem a intenção de serem usadas como FONTE de informações administrativas ou operacionais. Para essas funções o XML é mais apropriado.
-> Estas classes deverão observar o quanto possivel as orientações da SEFAZ.
-> Estas classes devem ser e permanecer tão genéricas e simples quanto possivel.
-> Se você necessita que o DANFE ou qualquer outro documento seja diferente em termos de recursos que esses disponíveis, CRIE o seu próprio gerador de PDF.
+> Serão retirados das classes todos os recursos considerados como não "pertencentes" ao escopo das mesmas e não serão mais aceitas inclusões de métodos referentes a particularidades de qualquer sistema.
+> Deve-se ter em mente que esses documentos auxiliares (Danfe, Dacte e Damdfe) têm como ÚNICO propósito acompanhar a mercadoria durante o seu transporte, e não têm a intenção de serem usados como FONTE de informações administrativas ou operacionais. Para essas funções o XML é mais apropriado.
+> Estas classes deverão observar o quanto possível as orientações da SEFAZ.
+> Estas classes devem ser e permanecer tão genéricas e simples quanto possível.
+> Se você necessita que o DANFE ou qualquer outro documento seja diferente em termos de recursos dos disponíveis aqui, CRIE o seu próprio gerador de PDF.
 
 ![PHP Supported Version][ico-php]
 ![Actions](https://github.com/nfephp-org/sped-da/actions/workflows/ci.yml/badge.svg)
@@ -20,42 +17,40 @@ Classes para geração dos documentos auxiliares usados pelos padrões Sped
 [![Issues][ico-issues]][link-issues]
 [![Forks][ico-forks]][link-forks]
 [![Stars][ico-stars]][link-stars]
-[![Chat][ico-gitter]][link-gitter]
 
 
 # Orientação
 
 Abaixo seguem as orientações gerais para desenvolvedores que desejarem contribuir para a construção e melhoria dos códigos.
 
-**As classes deste repositório serão refatoradas e divididas em 4 outros repositórios:**
-
-- sped-da-common (com as classes de uso comum para a criação dos pdfs)
-- sped-da-nfe (com as classes para a criação de PDF dos documentos referentes a NFe)
-- sped-da-cte (com as classes para a criação de PDF dos documentos referentes a CTe)
-- sped-da-mdfe (com as classes para a criação de PDF dos documentos referentes a MDFe)
-
 ## Estrutura das classes
 
-Para a geração dos documentos auxiliares devem feitas as seguintes considerações:
+O pacote requer PHP >= 7.4 e gera os documentos auxiliares em PDF a partir do XML do documento. As classes disponíveis em `src/` são:
 
-* Esta biblioteca deverá ser escrita para PHP7, não será testado ou aceito o seu uso em ambientes com php menor que o 5.6 (por ora, pelo menos durante o seu desenvolvimento) e apartir da sua primeira versão estável somente PHP >= 7.0 será aceitável.
-* Este pacote *"sped-da"* se tornará uma dependência (sugerida) dos demais, e será de competência do desenvolvedor coloca-la como dependência de sua aplicação ou não, usando o composer.
-* A renderização das classes principais (Danfe, Dacte, Damdfe, Dacce e o NFCe, este com ressalvas) devem ser feita em PDF ou em HTML.
-* Essas classes principais devem extender a classe Da.php que é a construtora básica.
-* Os documentos auxiliares podem ser renderizados a partir dos XMLs ou das classes construtoras, estabelecidas em cada pacote. Ou seja, tanto pode ser passada uma classe com os dados do documento como o próprio documento em XML.
-* Deve ser permitida e facilitada a criação de um PDF com múltiplos documentos.
-* Todas as classes devem observar os principios S.O.L.I.D. e atender aos PSR-2 e PSR-4.
-* Todos os métodos devem possuir testes unitários utilizando o phpunit, de forma a evitar a quebra do funcionamento das classes.
-* Será montado um esquema que permitirá o "pull request" apenas se os testes unitários não falharem.
-* No caso especifico da NFC-e (Nota fiscal do consumidor) existe um outro pacote que poderá vir a ser usado, trata-se do [*"posprint"*](https://github.com/nfephp-org/posprint) devido ao fato desse documento auxiliar normalmente ser impresso em impressoras térmicas POS, que não trabalham adequadamente com PDF e devem receber os dados em sua pópria linguagem (RAW data). Dessa forma o pacote *"posprint"* poderá tornar-se ser uma das dependências desse pacote.
-* Para a conversão dos dados em PDF é necessário o uso de uma biblioteca que seja ativamente mantida, usada por um grande contingente de programadores e que atenda minimamente os PSR. Uma grande atenção deve ser dedicada a esse ponto pois com a inclusão do PHP7 podem surgir problemas de incompatibilidade com bibliotecas que não sejam mantidas atualizadas.
+| Documento | Classe |
+| --- | --- |
+| DANFE (NF-e) | `NFePHP\DA\NFe\Danfe` |
+| DANFE no leiaute da Reforma Tributária do Consumo | `NFePHP\DA\NFe\DanfeRtc` |
+| DANFE Simplificado | `NFePHP\DA\NFe\DanfeSimples` |
+| DANFE Simplificado para varejo | `NFePHP\DA\NFe\DanfeVarejo` |
+| DANFE em etiqueta | `NFePHP\DA\NFe\DanfeEtiqueta` |
+| DANFE NFC-e | `NFePHP\DA\NFe\Danfce` |
+| Eventos da NF-e (inclusive CC-e) | `NFePHP\DA\NFe\Daevento` |
+| DACTE (CT-e) | `NFePHP\DA\CTe\Dacte` |
+| DACTE OS (CT-e OS) | `NFePHP\DA\CTe\DacteOS` |
+| Eventos do CT-e | `NFePHP\DA\CTe\Daevento` |
+| DAMDFE (MDF-e) | `NFePHP\DA\MDFe\Damdfe` |
+| Eventos do MDF-e | `NFePHP\DA\MDFe\Daevento` |
+| DABPE (BP-e) | `NFePHP\DA\BPe\Dabpe` |
+| DANFSe (NFS-e) | `NFePHP\DA\NFSe\Danfse` |
 
 ## DanfeRtc
 
-Leiaute da NT 2026.010 (Reforma Tributária do Consumo). A classe `NFePHP\DA\NFe\Danfe` permanece com o leiaute atual; a `DanfeRtc` desenha com o `DanfeRtcPdf` (texto afastado da borda), trocado em `Danfe::novoPdf()`.
+Leiaute da NT 2026.010 v1.00 (Reforma Tributária do Consumo), em retrato ou em paisagem. A classe `NFePHP\DA\NFe\Danfe` permanece com o leiaute atual; a `DanfeRtc` desenha com o `DanfeRtcPdf` (texto afastado da borda), trocado em `Danfe::novoPdf()`. A orientação segue o `tpImp` do XML (2 = paisagem) e pode ser definida com `printParameters('L', ...)`.
 
 ```php
 $danfe = new \NFePHP\DA\NFe\DanfeRtc($xml);
+$danfe->printParameters('L'); // opcional: paisagem
 $pdf = $danfe->render();
 ```
 
@@ -66,35 +61,20 @@ Só é impresso o que existe no XML (NT 2026.010, item 4.4): os totais condicion
 - O quadro "Tipo de regime de apuração do IBS e da CBS" fica reservado até a tag ser publicada.
 
 ## Contribuindo
-Este é um projeto totalmente *OpenSource*, para usa-lo e modifica-lo você não paga absolutamente nada. Porém para continuarmos a mante-lo é necessário qua alguma contribuição seja feita, seja auxiliando na codificação, na documentação ou na realização de testes e identificação de falhas e BUGs.
+Este é um projeto totalmente *OpenSource*, para usá-lo e modificá-lo você não paga absolutamente nada. Porém para continuarmos a mantê-lo é necessário que alguma contribuição seja feita, seja auxiliando na codificação, na documentação ou na realização de testes e identificação de falhas e BUGs.
 
-**Este pacote esta listado no [Packgist](https://packagist.org/) foi desenvolvido para uso do [Composer](https://getcomposer.org/), portanto não será explicitada nenhuma alternativa de instalação.**
+Para dúvidas e discussões, use o [grupo do Google do NFePHP](https://groups.google.com/g/nfephp).
 
-*Durante a fase de desenvolvimento e testes este pacote deve ser instalado com:*
-```bash
-composer require nfephp-org/sped-da:dev-master
-```
+**Este pacote está listado no [Packagist](https://packagist.org/) e foi desenvolvido para uso do [Composer](https://getcomposer.org/), portanto não será explicitada nenhuma alternativa de instalação.**
 
-*Ou ainda alterando o composer.json do seu aplicativo inserindo:*
-```json
-"require": {
-    "nfephp-org/sped-da" : "dev-master"
-}
-```
-
-> NOTA: Ao utilizar este pacote ainda na fase de desenvolvimento não se esqueça de alterar o composer.json da sua aplicação para aceitar pacotes em desenvolvimento, alterando a propriedade "minimum-stability" de "stable" para "dev".
-> ```json
-> "minimum-stability": "dev"
-> ```
-
-*Os stable realeases estão disponíveis (mas com algumas classes ainda em desenvolvimento), pode ser instalado com:*
+Instale com:
 ```bash
 composer require nfephp-org/sped-da
 ```
-Ou ainda alterando o composer.json do seu aplicativo inserindo:
+Ou alterando o composer.json do seu aplicativo e inserindo:
 ```json
 "require": {
-    "nfephp-org/sped-da" : "^0.3"
+    "nfephp-org/sped-da" : "^1.2"
 }
 ```
 
@@ -108,29 +88,34 @@ Acompanhe o [CHANGELOG](CHANGELOG.md) para maiores informações sobre as altera
 
 ## Testing
 
-Todos os testes são desenvolvidos para operar com o PHPUNIT
+Todos os testes são desenvolvidos para operar com o PHPUnit:
+
+```bash
+composer install
+composer test
+```
 
 ## Security
 
-Caso você encontre algum problema relativo a segurança, por favor envie um email diretamente aos mantenedores do pacote ao invés de abrir um ISSUE.
+Caso você encontre algum problema relativo a segurança, não abra um ISSUE público: abra um [Security Advisory](https://github.com/nfephp-org/sped-da/security/advisories) no GitHub ou contate os mantenedores do pacote.
 
 ## Credits
 
 Roberto L. Machado (owner and developer)
 Newton Pasqualini Filho (DANFE Simplificado)
+[All Contributors](https://github.com/nfephp-org/sped-da/graphs/contributors)
 
 ## License
 
-Este pacote está diponibilizado sob LGPLv3 ou MIT License (MIT). Leia  [Arquivo de Licença](LICENSE) para maiores informações.
+Este pacote está disponibilizado sob LGPL-3.0-or-later, GPL-3.0-or-later ou MIT. Leia o [Arquivo de Licença](LICENSE) para maiores informações.
 
 [ico-php]: https://img.shields.io/packagist/php-v/nfephp-org/sped-da
-[ico-stars]: https://img.shields.io/github/stars/nfephp-org/sped-nfe.svg?style=flat-square
+[ico-stars]: https://img.shields.io/github/stars/nfephp-org/sped-da.svg?style=flat-square
 [ico-forks]: https://img.shields.io/github/forks/nfephp-org/sped-da.svg?style=flat-square
 [ico-issues]: https://img.shields.io/github/issues/nfephp-org/sped-da.svg?style=flat-square
 [ico-downloads]: https://img.shields.io/packagist/dt/nfephp-org/sped-da.svg?style=flat-square
 [ico-version]: https://img.shields.io/packagist/v/nfephp-org/sped-da.svg?style=flat-square
-[ico-license]: https://poser.pugx.org/nfephp-org/nfephp/license.svg?style=flat-square
-[ico-gitter]: https://img.shields.io/badge/GITTER-4%20users%20online-green.svg?style=flat-square
+[ico-license]: https://poser.pugx.org/nfephp-org/sped-da/license.svg?style=flat-square
 
 
 [link-packagist]: https://packagist.org/packages/nfephp-org/sped-da
@@ -139,4 +124,3 @@ Este pacote está diponibilizado sob LGPLv3 ou MIT License (MIT). Leia  [Arquivo
 [link-issues]: https://github.com/nfephp-org/sped-da/issues
 [link-forks]: https://github.com/nfephp-org/sped-da/network
 [link-stars]: https://github.com/nfephp-org/sped-da/stargazers
-[link-gitter]: https://gitter.im/nfephp-org/sped-da?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge
