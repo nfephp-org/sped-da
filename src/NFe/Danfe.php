@@ -2750,7 +2750,7 @@ class Danfe extends DaCommon
         $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'B', 'C', 0, '');
         //Tratar Multiplos volumes
         $volumes     = $this->transp->getElementsByTagName('vol');
-        $quantidade  = 0;
+        $quantidade  = null;
         $especie     = '';
         $marca       = '';
         $numero      = '';
@@ -2758,8 +2758,11 @@ class Danfe extends DaCommon
         $pesoBruto   = 0;
         $pesoLiquido = 0;
         foreach ($volumes as $volume) {
-            $quantidade  += !empty($volume->getElementsByTagName("qVol")->item(0)->nodeValue) ?
-                $volume->getElementsByTagName("qVol")->item(0)->nodeValue : 0;
+            //qVol = 0 é válido (ex.: importação): soma quando a tag existe e não está vazia
+            $qVol = $volume->getElementsByTagName("qVol")->item(0);
+            if (isset($qVol) && trim((string) $qVol->nodeValue) !== '') {
+                $quantidade += $qVol->nodeValue;
+            }
             $pesoBruto   += !empty($volume->getElementsByTagName("pesoB")->item(0)->nodeValue) ?
                 $volume->getElementsByTagName("pesoB")->item(0)->nodeValue : 0;
             $pesoLiquido += !empty($volume->getElementsByTagName("pesoL")->item(0)->nodeValue) ?
@@ -2801,8 +2804,8 @@ class Danfe extends DaCommon
         $texto = 'QUANTIDADE';
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
         $this->pdf->textBox($x, $y, $w1, $h, $texto, $aFont, 'T', 'L', 1, '');
-        if (!empty($quantidade)) {
-            $texto = $quantidade;
+        if ($quantidade !== null) {
+            $texto = (string) $quantidade;
             $aFont = ['font' => $this->fontePadrao, 'size' => 10, 'style' => 'B'];
             $this->pdf->textBox($x, $y, $w1, $h, $texto, $aFont, 'B', 'C', 0, '');
         }
