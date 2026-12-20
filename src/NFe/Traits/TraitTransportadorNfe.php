@@ -188,7 +188,7 @@ trait TraitTransportadorNfe
         } else {
             $volumes[] = $vol;
         }
-        $quantidade  = 0;
+        $quantidade  = null;
         $especie     = '';
         $marca       = '';
         $numero      = '';
@@ -198,7 +198,10 @@ trait TraitTransportadorNfe
         $marcas = [];
         $nvols = [];
         foreach ($volumes as $volume) {
-            $quantidade  += $volume->qVol ?? 0;
+            //qVol = 0 é válido (ex.: importação): soma quando a tag existe e não está vazia
+            if (isset($volume->qVol) && trim((string) $volume->qVol) !== '') {
+                $quantidade += $volume->qVol;
+            }
             $pesoBruto   += $volume->pesoB ?? 0;
             $pesoLiquido += $volume->pesoL ?? 0;
             if (!empty($volume->nVol)) {
@@ -236,7 +239,7 @@ trait TraitTransportadorNfe
         $texto = 'QUANTIDADE';
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
         $this->pdf->textBox($x, $y, $w6, $h, $texto, $aFont, 'T', 'L', 0, '', true);
-        $texto = !empty($quantidade) ? $quantidade : '';
+        $texto = $quantidade !== null ? (string) $quantidade : '';
         $aFont = ['font' => $this->fontePadrao, 'size' => 10, 'style' => 'B'];
         $this->pdf->textBox($x, $y+2, $w6, $h, $texto, $aFont, 'T', 'C', 0, '', true);
         //ESPÉCIE
