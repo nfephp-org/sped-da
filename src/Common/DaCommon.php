@@ -304,6 +304,12 @@ class DaCommon extends Common
             if (!$image) {
                 return null;
             }
+            //o JPEG não tem transparência: sem um fundo branco, o fundo transparente do PNG sai preto
+            $fundo = imagecreatetruecolor(imagesx($image), imagesy($image));
+            imagefill($fundo, 0, 0, imagecolorallocate($fundo, 255, 255, 255));
+            imagecopy($fundo, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+            imagedestroy($image);
+            $image = $fundo;
             if ($turn_bw) {
                 imagefilter($image, IMG_FILTER_GRAYSCALE);
                 //imagefilter($image, IMG_FILTER_CONTRAST, -100);
