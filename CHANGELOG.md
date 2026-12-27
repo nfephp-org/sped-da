@@ -4,6 +4,11 @@ All Notable changes to `sped-da` will be documented in this file.
 
 Todas as atualizações a partir de 30/05/206 devem observar os principios [Mantendo o CHANGELOG](http://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- `NFSe\Danfse`: o quadro "Descrição do Serviço" cresce com o texto e não sobrepõe mais o quadro do ISSQN; o que não cabe na folha é cortado com aviso (corrige #718).
+
 ## [1.2.1] - 2026-12-19
 
 ### Fixed
