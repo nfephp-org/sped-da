@@ -27,6 +27,8 @@ class Danfse extends DaCommon
     private const ROW = 6.3;
     private const ROW_TOTAL = 6.7;
     private const TITLE_ROW = 3.9;
+    /** Avanço de linha do textBox na fonte 7 (7 pt em mm). */
+    private const LINE_HEIGHT = 7 / 72 * 25.4;
     private const GRAY = 242;
     private const LABEL_FONT = 'arial';
     private const CONTENT_FONT = 'arial';
@@ -482,9 +484,11 @@ class Danfse extends DaCommon
         $this->drawField('Local da Prestação / Sigla UF / País', $this->localPrestacao($loc), self::COL4, $y, self::CELL, self::ROW);
         $this->drawValueOnly($this->ellipsis($descCodigo, 170), self::X, $y + 6.5, self::WIDTH, 4.0, false);
         $this->text(self::X + 0.8, $y + 10.9, self::WIDTH - 1.6, 2.2, 'Descrição do Serviço', $this->fontLabel(6, 'B'));
-        $this->drawValueOnly($this->ellipsis($this->value('xDescServ', $cServ), 1300), self::X, $y + 13.2, self::WIDTH, 10.0, false);
+        $linhas = $this->linhasDescricao($this->ellipsis($this->value('xDescServ', $cServ), 1300), $y);
+        $altura = max(10.0, self::LINE_HEIGHT * count($linhas) + 1.0);
+        $this->drawValueOnly(implode("\n", $linhas), self::X, $y + 13.2, self::WIDTH, $altura, false);
 
-        return $y + 23.4;
+        return $y + 13.4 + $altura;
     }
 
     private function drawIssqn($y, ?DOMElement $prest)
@@ -695,6 +699,39 @@ class Danfse extends DaCommon
     private function drawMoneyField($label, $value, $x, $y, $w, $h, $highlight = false)
     {
         $this->drawField($label, $this->money($value), $x, $y, $w, $h, $highlight);
+    }
+
+    /**
+     * Linhas da descrição do serviço que cabem na folha sem invadir os blocos
+     * seguintes; o excedente é trocado por um aviso (#718).
+     */
+    private function linhasDescricao($texto, $y)
+    {
+        $tribMun = $this->childNode('tribMun', $this->childNode('trib', $this->childNode('valores', $this->infDPS)));
+        $info = $this->quebrarLinhas($this->informacoesComplementares());
+        // Altura de que os blocos de baixo precisam até o canhoto/rodapé.
+        $abaixo = ($tribMun && $this->value('tribISSQN', $tribMun) !== '4' ? 25.9 : 6.5)
+            + ($this->printFederalTax() ? 13.0 : 0.0) + 25.9 + 13.8
+            + max(18.0, self::TITLE_ROW + 1.0 + self::LINE_HEIGHT * count($info));
+        $fim = ($this->printCanhoto ? 281.0 : 293.0) - ($this->hasFooter() ? 5.0 : 0.0);
+
+        $linhas = $this->quebrarLinhas($texto);
+        $cabem = (int) floor((max(10.0, $fim - $abaixo - $y - 13.4) - 1.0) / self::LINE_HEIGHT);
+        if (count($linhas) > $cabem) {
+            $linhas = array_slice($linhas, 0, $cabem - 1);
+            $linhas[] = '(... descrição completa no XML da NFS-e)';
+        }
+        return $linhas;
+    }
+
+    /** Mesma quebra que o textBox faz ao desenhar na fonte 7. */
+    private function quebrarLinhas($texto)
+    {
+        $this->pdf->setFont(self::CONTENT_FONT, '', 7);
+        $iso = mb_convert_encoding($texto, 'ISO-8859-1', 'UTF-8');
+        $this->pdf->wordWrap($iso, self::WIDTH - 1.6);
+
+        return explode("\n", mb_convert_encoding($iso, 'UTF-8', 'ISO-8859-1'));
     }
 
     private function drawValueOnly($value, $x, $y, $w, $h, $fill = false)

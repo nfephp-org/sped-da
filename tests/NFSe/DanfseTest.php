@@ -41,6 +41,46 @@ class DanfseTest extends TestCase
         $this->assertStringContainsString('Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012', $text);
     }
 
+    /** @dataProvider descricoes */
+    public function testDescricaoLongaNaoInvadeOQuadroDoIssqn(int $linhas, bool $cortada): void
+    {
+        $itens = implode("\n", array_map(static function ($i) {
+            return "ITEM {$i} da ordem";
+        }, range(1, $linhas)));
+        $xml = preg_replace(
+            '#<xDescServ>.*?</xDescServ>#s',
+            "<xDescServ>{$itens}</xDescServ>",
+            file_get_contents(TEST_FIXTURES . 'xml/nfse-v2.xml')
+        );
+        $pdf = (new Danfse($xml))->render();
+
+        preg_match_all('#stream\r?\n(.*?)\nendstream#s', $pdf, $m);
+        $texto = mb_convert_encoding(implode("\n", array_map(static function ($s) {
+            return (string) @gzuncompress($s);
+        }, $m[1])), 'UTF-8', 'ISO-8859-1');
+        preg_match_all('#BT [\d.]+ ([\d.]+) Td \((ITEM|\(?.?\.\.\. descri|TRIBUTAÇÃO MUNICIPAL)#', $texto, $l, PREG_SET_ORDER);
+        $issqn = 0.0;
+        $descricao = [];
+        foreach ($l as $linha) {
+            if ($linha[2] === 'TRIBUTAÇÃO MUNICIPAL') {
+                $issqn = (float) $linha[1];
+            } else {
+                $descricao[] = (float) $linha[1];
+            }
+        }
+        $this->assertGreaterThan(0, $issqn);
+        $this->assertGreaterThan($issqn + 5, min($descricao));
+        $this->assertSame($cortada, strpos($texto, 'descrição completa no XML') !== false);
+        if (!$cortada) {
+            $this->assertCount($linhas, $descricao);
+        }
+    }
+
+    public static function descricoes(): array
+    {
+        return ['4 linhas' => [4, false], '9 linhas' => [9, false], '60 linhas' => [60, true]];
+    }
+
     public function testPriorizaValoresDiretosDoContextoAntesDeDescendentesDecorativos(): void
     {
         $xml = file_get_contents(TEST_FIXTURES . 'xml/nfse-v2.xml');
